@@ -21,7 +21,7 @@ the input box…"*. Enter is correctly withheld — but the message is now **un-
 retry sweeps the stranded placeholder, re-types, collapses again, and stalls again. Reproduced live
 (2026-08-06, pane `w2H:p1`, three attempts ending at `[Pasted text #3 +3 lines]`).
 
-Probed on a real pane the same day (collie-demo sandbox, Claude Code current):
+Probed on a real pane the same day (ginger-demo sandbox, Claude Code current):
 
 - Short pastes (≤ ~400 chars observed) insert **literally**, newlines included, and verify today.
 - `M` is exactly the count of `\n` in the paste. `N` is a **session-scoped counter we cannot

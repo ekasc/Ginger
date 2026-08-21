@@ -9,32 +9,32 @@ import { resolve } from "node:path";
 // The bridge (Bun server) serves the built app from `web/dist` and proxies nothing — the
 // browser talks to the same origin for both static files and /api. In `vite dev`, proxy the
 // bridge so the SPA can hit the real socket-backed API while you iterate on the UI.
-const BRIDGE = process.env.COLLIE_DEV_TARGET ?? "http://127.0.0.1:8787";
+const BRIDGE = process.env.GINGER_DEV_TARGET ?? "http://127.0.0.1:8787";
 
-// Dev-only: extra Host headers to accept besides localhost. Set COLLIE_DEV_HOSTS to a comma-separated
+// Dev-only: extra Host headers to accept besides localhost. Set GINGER_DEV_HOSTS to a comma-separated
 // list (or "*" for any) when viewing the dev server from another device — e.g. a tailnet MagicDNS
 // name like "bluefin". Vite blocks unknown Hosts by default (a DNS-rebinding guard). No effect on the
 // production bundle: the bridge, not Vite, serves prod.
-const devHosts = (process.env.COLLIE_DEV_HOSTS ?? "")
+const devHosts = (process.env.GINGER_DEV_HOSTS ?? "")
   .split(",")
   .map((h) => h.trim())
   .filter(Boolean);
-// `COLLIE_DEV_HOSTS="*"` maps to Vite's `allowedHosts: true`, which turns OFF the dev server's
+// `GINGER_DEV_HOSTS="*"` maps to Vite's `allowedHosts: true`, which turns OFF the dev server's
 // DNS-rebinding protection (any Host header is accepted). Dev-server-only — the bridge, not Vite,
 // serves prod — but still worth a loud warning: prefer listing explicit hostnames (e.g.
-// COLLIE_DEV_HOSTS="bluefin,localhost") so a malicious page can't rebind to your dev server.
+// GINGER_DEV_HOSTS="bluefin,localhost") so a malicious page can't rebind to your dev server.
 const wildcardDevHost = devHosts.includes("*");
 if (wildcardDevHost) {
   console.warn(
-    '\n\x1b[33m⚠ COLLIE_DEV_HOSTS="*" accepts ANY Host header on the Vite dev server, disabling its\n' +
+    '\n\x1b[33m⚠ GINGER_DEV_HOSTS="*" accepts ANY Host header on the Vite dev server, disabling its\n' +
       "  DNS-rebinding guard. This is DEV-ONLY (prod is served by the bridge), but prefer explicit\n" +
-      '  hostnames instead, e.g. COLLIE_DEV_HOSTS="bluefin,localhost".\x1b[0m\n',
+      '  hostnames instead, e.g. GINGER_DEV_HOSTS="bluefin,localhost".\x1b[0m\n',
   );
 }
 const allowedHosts = wildcardDevHost ? true : devHosts.length > 0 ? devHosts : undefined;
 
 // Build stamp. A unique id is baked into the bundle (shown in the UI footer via __BUILD_INFO__) AND
-// emitted to dist/build-info.json, which the bridge reads for the `X-Collie-Build` header and
+// emitted to dist/build-info.json, which the bridge reads for the `X-Ginger-Build` header and
 // `/api/config`. Comparing the two tells you instantly whether a browser is running a stale,
 // service-worker-cached bundle (caches are per-origin) — see README → Troubleshooting. The id mixes
 // version + git sha + build time so it changes on every rebuild, even between commits.
@@ -98,7 +98,7 @@ const BUILD_INFO = {
 // Emit dist/build-info.json so the bridge can read the current build id. Kept out of the SW precache
 // (not in workbox globPatterns) so the server always reads it fresh from disk after a rebuild.
 const buildInfoPlugin: Plugin = {
-  name: "collie-build-info",
+  name: "ginger-build-info",
   generateBundle() {
     this.emitFile({
       type: "asset",
@@ -131,7 +131,7 @@ export default defineConfig({
       manifest: {
         name: "Ginger",
         short_name: "Ginger",
-        description: "Monitor and reply to your Herdr agent herd from your phone (Ginger, a collie fork)",
+        description: "Monitor and reply to your Herdr agent herd from your phone (Ginger, a ginger fork)",
         id: "/",
         start_url: "/",
         scope: "/",

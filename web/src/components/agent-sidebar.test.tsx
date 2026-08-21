@@ -44,9 +44,9 @@ describe("ThreadSidebar", () => {
   it("marks the current pane with aria-current='page'", () => {
     render(<ThreadSidebar agents={fixtureAgents} currentPaneId="w2:p1" onSelect={vi.fn()} />);
     const current = screen.getByRole("button", { current: "page" });
-    // w2:p1 lives in the "collie" workspace. The row is titled by where the work IS, not by which
+    // w2:p1 lives in the "ginger" workspace. The row is titled by where the work IS, not by which
     // agent is doing it — "codex" is carried by the avatar (see paneTitle).
-    expect(current).toHaveTextContent("collie");
+    expect(current).toHaveTextContent("ginger");
     expect(current).not.toHaveTextContent("codex");
   });
 

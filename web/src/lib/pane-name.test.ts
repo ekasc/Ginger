@@ -85,7 +85,7 @@ describe("paneParts — the second line", () => {
     // The herd this change exists for: same project, same cwd, no hand-set names. Before the title
     // was read, all three rows rendered identically.
     const rendered = [
-      "Custom UI for Collie",
+      "Custom UI for Ginger",
       "Read Notes From Underground",
       "Reconcile book lists",
     ].map((terminalTitle) => {
@@ -117,22 +117,22 @@ describe("paneParts — the cwd fallback only when it says something", () => {
   it("drops the cwd when the directory is just the project again", () => {
     // The space is named after its directory on almost every row, so the fallback was printing
     // line 1 twice.
-    expect(paneParts(pane({ workspaceLabel: "collie", cwd: "/home/kon/dev/ai/collie" })).secondary)
+    expect(paneParts(pane({ workspaceLabel: "ginger", cwd: "/home/kon/dev/ai/ginger" })).secondary)
       .toBeNull();
   });
 
   it("is case-insensitive about that match", () => {
-    expect(paneParts(pane({ workspaceLabel: "Collie", cwd: "/home/kon/dev/ai/collie" })).secondary)
+    expect(paneParts(pane({ workspaceLabel: "Ginger", cwd: "/home/kon/dev/ai/ginger" })).secondary)
       .toBeNull();
   });
 
   it("KEEPS the cwd when the pane sits somewhere else — a worktree or a subdir", () => {
-    expect(paneParts(pane({ workspaceLabel: "collie", cwd: "/home/kon/dev/ai/collie/web" })).secondary)
-      .toBe("~/dev/ai/collie/web");
+    expect(paneParts(pane({ workspaceLabel: "ginger", cwd: "/home/kon/dev/ai/ginger/web" })).secondary)
+      .toBe("~/dev/ai/ginger/web");
   });
 
   it("still prefers the pane's own name over either", () => {
-    const t = paneParts(pane({ workspaceLabel: "collie", cwd: "/home/kon/dev/ai/collie", sessionName: "oauth" }));
+    const t = paneParts(pane({ workspaceLabel: "ginger", cwd: "/home/kon/dev/ai/ginger", sessionName: "oauth" }));
     expect(t.secondary).toBe("oauth");
   });
 });

@@ -17,7 +17,7 @@
 // would silently stop firing with nothing failing a test.
 (function () {
   try {
-    var t = localStorage.getItem("collie:theme:v1");
+    var t = localStorage.getItem("ginger:theme:v1");
     if (t === "dark" || t === "light") document.documentElement.classList.add(t);
   } catch (e) {
     // Safari private mode throws on localStorage. Falling through leaves `color-scheme: light dark`

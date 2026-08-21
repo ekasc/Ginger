@@ -5,11 +5,11 @@ import { useNavigate } from "react-router";
 import { isConnecting } from "@/lib/connection";
 import { useConnectionLost, useConnectionTrouble } from "@/hooks/use-connection-lost";
 import { settingsPath } from "@/lib/nav";
-import { CollieHome } from "@/components/collie-home";
+import { GingerHome } from "@/components/ginger-home";
 import type { BridgeStatus } from "@/lib/types";
 
 interface AppHeaderProps {
-  // Connection state — the inputs that drive the CollieHome dog. The dog gallops on sustained trouble
+  // Connection state — the inputs that drive the GingerHome dog. The dog gallops on sustained trouble
   // (≥4s not-live) and rests muted once lost (≥15s), both derived here from the SAME shared connection-
   // health clock the ConnectionBanner reads, so the header mark and the top connection bar can never
   // disagree. There is no longer a per-header pill: the single ConnectionBanner (mounted once in
@@ -18,10 +18,10 @@ interface AppHeaderProps {
   error: boolean;
   stalled?: boolean;
 
-  /** Tapping the Collie mark returns to the dashboard. A callback, not a `<Link to="/">`: the
+  /** Tapping the Ginger mark returns to the dashboard. A callback, not a `<Link to="/">`: the
    *  dashboard and the drilled-in space view share the "/" route, so a same-route link would no-op. */
   onHome?: () => void;
-  /** Show the "Collie" wordmark beside the mark (dashboard + space). Omit inside a pane — the
+  /** Show the "Ginger" wordmark beside the mark (dashboard + space). Omit inside a pane — the
    *  breadcrumb in `children` carries the context there, and the mark stands alone to save width. */
   wordmark?: boolean;
 
@@ -40,7 +40,7 @@ interface AppHeaderProps {
   override?: ReactNode;
 }
 
-// The single header shell every screen mounts: the sticky, safe-area-aware zinc bar with the Collie
+// The single header shell every screen mounts: the sticky, safe-area-aware zinc bar with the Ginger
 // mark on the left, an optional route breadcrumb in the middle, and the caller's right cluster. The
 // mark's connection animation is baked in here (not a slot), so no caller can forget it: it gallops on
 // sustained trouble and rests muted once lost, computed from the SAME shared clock as the top
@@ -66,7 +66,7 @@ export function AppHeader({
     <header className="sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b border-border/60 bg-muted pl-4 pr-2 py-2 pt-[calc(env(safe-area-inset-top)_+_0.5rem)]">
       {override ?? (
         <>
-          <CollieHome onHome={onHome} trouble={trouble} lost={lost} wordmark={wordmark} />
+          <GingerHome onHome={onHome} trouble={trouble} lost={lost} wordmark={wordmark} />
           {/* Center region: the breadcrumb (or, on the dashboard/space, an empty flex-1 spacer that
               pushes the right cluster to the edge). min-w-0 so the breadcrumb truncates when tight. */}
           <div className="flex min-w-0 flex-1 items-center">{children}</div>

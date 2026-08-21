@@ -25,12 +25,12 @@ export const fixtureAgents: AgentView[] = [
   {
     paneId: "w2:p1",
     workspaceId: "w2",
-    workspaceLabel: "collie",
+    workspaceLabel: "ginger",
     workspaceNumber: 2,
     tabId: "w2:t1",
     agent: "codex",
     status: "working",
-    cwd: "/home/you/collie",
+    cwd: "/home/you/ginger",
     focused: true,
   },
 ];
@@ -39,12 +39,12 @@ export const fixtureShellPanes: AgentView[] = [
   {
     paneId: "w2:p2",
     workspaceId: "w2",
-    workspaceLabel: "collie",
+    workspaceLabel: "ginger",
     workspaceNumber: 2,
     tabId: "w2:t2",
     agent: "shell",
     status: "unknown",
-    cwd: "/home/you/collie",
+    cwd: "/home/you/ginger",
     focused: false,
     kind: "shell",
   },
@@ -63,7 +63,7 @@ export const fixtureWorkspaces: WorkspaceView[] = [
   {
     workspaceId: "w2",
     number: 2,
-    label: "collie",
+    label: "ginger",
     focused: true,
     activeTabId: "w2:t1",
     tabCount: 2,
@@ -77,11 +77,11 @@ export const fixtureTabs: TabView[] = [
   { tabId: "w2:t2", workspaceId: "w2", number: 2, label: "shell", focused: false, paneCount: 1 },
 ];
 
-// A two-session registry: the primary "default" plus a named "collie-demo". Order is primary-first,
+// A two-session registry: the primary "default" plus a named "ginger-demo". Order is primary-first,
 // then alphabetical — matching the bridge contract.
 export const fixtureSessions: SessionSummary[] = [
   { name: "default", isPrimary: true, reachable: true, agents: 2, working: 1, blocked: 1 },
-  { name: "collie-demo", isPrimary: false, reachable: true, agents: 1, working: 1, blocked: 0 },
+  { name: "ginger-demo", isPrimary: false, reachable: true, agents: 1, working: 1, blocked: 0 },
 ];
 
 export const fixtureSnapshot: SnapshotResponse = {
@@ -171,9 +171,9 @@ export const handlers = [
       pane: {
         paneId: "w2:p9",
         workspaceId: "w2",
-        workspaceLabel: "collie",
+        workspaceLabel: "ginger",
         tabId: "w2:t9",
-        cwd: "/home/you/collie",
+        cwd: "/home/you/ginger",
       },
     }),
   ),

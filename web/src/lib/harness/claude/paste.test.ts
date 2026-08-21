@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isPastePlaceholderOnly, pasteCarriesSend } from "./paste";
 
 // The paste-placeholder grammar (.adr/0010). Every shape below was live-probed on 2026-08-06 in the
-// collie-demo sandbox; the rejections are the load-bearing half — a `true` here fires the submit key
+// ginger-demo sandbox; the rejections are the load-bearing half — a `true` here fires the submit key
 // into a screen we could not otherwise read, so an inconsistent token must never vouch for a send.
 
 /** A message with `n` newlines in it, long enough that Claude would collapse it. */
@@ -79,7 +79,7 @@ describe("pasteCarriesSend — rejections (the guard stays shut)", () => {
   });
 
   it("rejects a tail that stops SHORT of the end of what we sent (#110)", () => {
-    // THE partial-arrival false positive. Live-probed 2026-08-17 (collie-demo, pane `w6:p1`): the
+    // THE partial-arrival false positive. Live-probed 2026-08-17 (ginger-demo, pane `w6:p1`): the
     // head collapsed into a token and two of three tails arrived literally. `Σ M ≤ S` passes (the
     // tail's own newlines were never in the token's count), and the truncated tail is still a
     // prefix-ordered substring, so the indexOf loop passes too — the trailing text being the END of

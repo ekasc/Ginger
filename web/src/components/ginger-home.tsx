@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { DogGallop } from "@/components/dog-gallop";
 
-interface CollieHomeProps {
+interface GingerHomeProps {
   /** Return to the dashboard. */
   onHome?: () => void;
   /** The connection has been not-live for a sustained beat (useConnectionTrouble, ≥4s) — run the
@@ -13,21 +13,21 @@ interface CollieHomeProps {
    *  when we've in fact given up; the muted icon says "not connected" at a glance, matching the boot
    *  splash. (Never a gallop rest-frame — that full-stretch pose looks frozen mid-run.) */
   lost?: boolean;
-  /** Show the "Collie" wordmark beside the mark (dashboard header). Omit inside a pane to save space. */
+  /** Show the "Ginger" wordmark beside the mark (dashboard header). Omit inside a pane to save space. */
   wordmark?: boolean;
   className?: string;
 }
 
-// The single, shared Collie mark: brand + home button + connection loader in one, so the top-left of
+// The single, shared Ginger mark: brand + home button + connection loader in one, so the top-left of
 // every screen means the same thing. At rest it's the familiar static app icon (favicon.svg); once the
 // connection has been not-live for a sustained beat (`trouble`) it springs into the galloping sprite —
 // until the outage escalates (`lost`), when it drops the gallop and rests on the SAME static icon,
 // muted, then settles back to the full-color icon once live. The rest state is always the static icon,
 // never a paused sprite: a gallop strip's rest frame is a full-stretch mid-stride pose that reads as
-// frozen mid-run. Tapping it returns to the dashboard. The dashboard shows the "Collie" wordmark too;
+// frozen mid-run. Tapping it returns to the dashboard. The dashboard shows the "Ginger" wordmark too;
 // inside a pane the mark stands alone (the breadcrumb carries the context). Both headers render THIS
 // component — the consistency is structural, not a convention two files have to keep agreeing on.
-export function CollieHome({ onHome, trouble, lost = false, wordmark = false, className }: CollieHomeProps) {
+export function GingerHome({ onHome, trouble, lost = false, wordmark = false, className }: GingerHomeProps) {
   const gallop = trouble && !lost;
   return (
     <button
@@ -42,7 +42,7 @@ export function CollieHome({ onHome, trouble, lost = false, wordmark = false, cl
       )}
     >
       {/* A whitesmoke ring frames the mark so it reads as a deliberate badge against the dark header
-          (the collie art is transparent, so it otherwise floats). The ring wraps every state so the
+          (the ginger art is transparent, so it otherwise floats). The ring wraps every state so the
           frame doesn't pop in/out as the connection settles out of the gallop. */}
       <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-zinc-500/40 ring-1 ring-[whitesmoke]/60">
         {gallop ? (
@@ -54,7 +54,7 @@ export function CollieHome({ onHome, trouble, lost = false, wordmark = false, cl
           // mid-run — the "stuck mid-run" bug. Mirrors the boot splash's not-connected state.
           <img src="/favicon.svg" alt="" className="size-8 opacity-40 grayscale" />
         ) : (
-          // Live rest state = the original app icon (bigger, detailed collie) at full color, same box
+          // Live rest state = the original app icon (bigger, detailed ginger) at full color, same box
           // as the sprite so the mark doesn't resize when it settles. Larger than the agent logo.
           <img src="/favicon.svg" alt="" className="size-8" />
         )}

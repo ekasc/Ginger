@@ -44,7 +44,7 @@ const DECLINED = [
   "omp--menu-dismissed.txt",
   "omp--working.txt",
   // — The slash palette is composer chrome too, and it is drawn BELOW the box, so it is stripped along
-  //   with it rather than lifted. What replaces it on the phone is collie's own palette for omp
+  //   with it rather than lifted. What replaces it on the phone is ginger's own palette for omp
   //   (lib/agent-commands.ts's `omp` catalog), not a lifted block.
   "omp--slash-palette--filtered.txt",
   "omp--slash-palette.txt",

@@ -21,7 +21,7 @@ describe("panePath", () => {
   });
 
   it("carries a named session as ?s= (encoded)", () => {
-    expect(panePath("w1:p1", "collie-demo")).toBe("/pane/w1%3Ap1?s=collie-demo");
+    expect(panePath("w1:p1", "ginger-demo")).toBe("/pane/w1%3Ap1?s=ginger-demo");
     expect(panePath("abc", "a b")).toBe("/pane/abc?s=a%20b");
   });
 });
@@ -34,6 +34,6 @@ describe("homePath", () => {
   });
 
   it("carries a named session as ?s=", () => {
-    expect(homePath("collie-demo")).toBe("/?s=collie-demo");
+    expect(homePath("ginger-demo")).toBe("/?s=ginger-demo");
   });
 });

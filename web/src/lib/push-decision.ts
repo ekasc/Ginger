@@ -10,7 +10,7 @@ export interface PushPayload {
   type?: "clear";
   title?: string;
   body?: string;
-  /** Notification slot. The bridge sends one shared "collie:herd" tag so the herd coalesces. */
+  /** Notification slot. The bridge sends one shared "ginger:herd" tag so the herd coalesces. */
   tag?: string;
   /** Re-alert when replacing the slot (a new agent arrived) vs. update it silently (a retraction). */
   renotify?: boolean;
@@ -25,7 +25,7 @@ export interface PushPayload {
 export type PushDecision =
   /** Close any notification on this tag (retraction) — runs regardless of client visibility. */
   | { kind: "clear"; tag: string }
-  /** A Collie tab is already visible and showing this; don't raise a redundant system notification. */
+  /** A Ginger tab is already visible and showing this; don't raise a redundant system notification. */
   | { kind: "suppress" }
   /** Show (or replace) the notification on this tag. */
   | {
@@ -42,11 +42,11 @@ export type PushDecision =
     };
 
 // Notifications share a slot so a replacement updates rather than stacks. The bridge sets the tag
-// explicitly ("collie:herd"); we only fall back to a per-pane tag for direct/manual pushes.
-export const tagFor = (paneId?: string): string => (paneId ? `collie:${paneId}` : "collie");
+// explicitly ("ginger:herd"); we only fall back to a per-pane tag for direct/manual pushes.
+export const tagFor = (paneId?: string): string => (paneId ? `ginger:${paneId}` : "ginger");
 
 /**
- * Decide what the SW should do with a push. `hasVisibleClient` = a Collie tab is open and visible
+ * Decide what the SW should do with a push. `hasVisibleClient` = a Ginger tab is open and visible
  * (the in-app status already surfaces the alert, so the redundant system notification is suppressed
  * — but a clear still runs, since a retraction must close regardless).
  */

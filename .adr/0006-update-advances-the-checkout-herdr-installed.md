@@ -4,17 +4,17 @@ Status: **Accepted** (2026-08-04)
 
 ## Context
 
-Collie has two install paths, and they leave **different git shapes on disk**:
+Ginger has two install paths, and they leave **different git shapes on disk**:
 
 | Path | What lands |
 | --- | --- |
 | `git clone` + `herdr plugin link` (dev) | a normal clone, on a branch, full history |
-| `herdr plugin install AltanS/collie` (turnkey) | `git init` + `git fetch --depth 1 origin HEAD` + `git checkout --detach FETCH_HEAD` — **detached, shallow, no remote-tracking refs**, under `~/.config/herdr/plugins/github/<hashed-id>` |
+| `herdr plugin install AltanS/ginger` (turnkey) | `git init` + `git fetch --depth 1 origin HEAD` + `git checkout --detach FETCH_HEAD` — **detached, shallow, no remote-tracking refs**, under `~/.config/herdr/plugins/github/<hashed-id>` |
 
-The second is not a clone, and nothing documents that it isn't. `collie-ctl.sh update` ran a bare
+The second is not a clone, and nothing documents that it isn't. `ginger-ctl.sh update` ran a bare
 `git pull --ff-only`, which has no branch to pull into there, so it failed with *"You are not
 currently on a branch"* — from 0.1.0 until 0.23.1, for **every** turnkey install, while the in-app
-banner kept telling those users a new release was out ([#63](https://github.com/AltanS/collie/issues/63)).
+banner kept telling those users a new release was out ([#63](https://github.com/AltanS/ginger/issues/63)).
 It went unnoticed for 23 releases because the maintainer's own host is a linked clone — the one shape
 that worked.
 
@@ -31,7 +31,7 @@ re-detach onto it for a managed one, the way Herdr got there.
 **We do not defer to `herdr plugin install` as the refresh path for managed installs.** Reinstall
 doesn't restart the bridge, so it is a two-command dance with a version-skew window in the middle:
 `web/dist` is served off disk at request time, so the new UI goes live against the old bridge process
-the instant the swap lands. The one-command action is the thing Collie's banner, README and update
+the instant the swap lands. The one-command action is the thing Ginger's banner, README and update
 notice all point at.
 
 **`--depth 1` only when the checkout is already shallow**, so an update can never truncate the history
@@ -56,7 +56,7 @@ stays for linked clones, where it is safe and still useful.
   (install preview and the `github:owner/repo@sha` summary string), no logic keys off it, and a later
   reinstall re-derives it.
 - **On Herdr <0.8.0 a managed install keeps a stale cached action set.** Which imposes a standing
-  constraint: **never rename the `update` / `restart` actions or move `scripts/collie-ctl.sh`** —
+  constraint: **never rename the `update` / `restart` actions or move `scripts/ginger-ctl.sh`** —
   those users invoke the definition Herdr cached at install time. Herdr ≥0.8.0 re-reads the manifest
   from disk on every registry refresh, so this expires on its own.
 - **We depend on an undocumented internal.** The detached-shallow shape is read off `git_checkout()`

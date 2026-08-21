@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 
-internal static class CollieAction
+internal static class GingerAction
 {
     private static int Main(string[] args)
     {
@@ -14,7 +14,7 @@ internal static class CollieAction
         {
             FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
             Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" +
-                Path.Combine(root, "contrib", "windows", "collie-ctl.ps1") + "\" " + string.Join(" ", args),
+                Path.Combine(root, "contrib", "windows", "ginger-ctl.ps1") + "\" " + string.Join(" ", args),
             UseShellExecute = false,
         };
         using (var child = Process.Start(start))

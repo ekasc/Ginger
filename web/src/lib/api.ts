@@ -26,7 +26,7 @@ export type { NotifyPrefs, UpdateInfo };
  * unauthenticated request with a REDIRECT never produces one: `fetch` follows the 302 to the
  * identity provider's origin, that response carries no CORS headers, and the call rejects as a
  * `TypeError` — a transport failure with no status. The user then gets the connection banner
- * ("can't reach Collie") and, worse, loses the Sign-in link that would have fixed it, since a
+ * ("can't reach Ginger") and, worse, loses the Sign-in link that would have fixed it, since a
  * missing session is precisely the thing it recovers from.
  *
  * Measured against Cloudflare Access with no session: a plain request, `Accept: application/json`
@@ -235,7 +235,7 @@ export async function fetchPane(
   // seen. A cross-site no-cors GET can't set a custom header, so it can't clear your alerts by
   // guessing pane ids (bridge/server.ts → marksPaneSeen).
   const headers: Record<string, string> = {
-    "x-collie-seen": "1",
+    "x-ginger-seen": "1",
     [XHR_HEADER]: XHR_HEADER_VALUE,
   };
   if (cached) headers["if-none-match"] = cached.etag;
@@ -294,7 +294,7 @@ export function fetchHistory(
   // carries the header that lets the bridge count it (bridge/server.ts → marksPaneSeen).
   return req<PaneHistoryResponse>(withSession(path, session), {
     signal,
-    headers: { "x-collie-seen": "1" },
+    headers: { "x-ginger-seen": "1" },
   });
 }
 

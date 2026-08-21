@@ -4,13 +4,13 @@ import { decidePush, tagFor } from "@/lib/push-decision";
 
 describe("decidePush", () => {
   test("a clear retracts the slot regardless of client visibility", () => {
-    const expected = { kind: "clear", tag: "collie:herd" };
-    expect(decidePush({ type: "clear", tag: "collie:herd" }, false)).toEqual(expected);
-    expect(decidePush({ type: "clear", tag: "collie:herd" }, true)).toEqual(expected);
+    const expected = { kind: "clear", tag: "ginger:herd" };
+    expect(decidePush({ type: "clear", tag: "ginger:herd" }, false)).toEqual(expected);
+    expect(decidePush({ type: "clear", tag: "ginger:herd" }, true)).toEqual(expected);
   });
 
-  test("suppresses a show when a Collie tab is visible", () => {
-    expect(decidePush({ title: "claude needs you", tag: "collie:herd" }, true)).toEqual({
+  test("suppresses a show when a Ginger tab is visible", () => {
+    expect(decidePush({ title: "claude needs you", tag: "ginger:herd" }, true)).toEqual({
       kind: "suppress",
     });
   });
@@ -21,7 +21,7 @@ describe("decidePush", () => {
         {
           title: "2 agents need you",
           body: "claude, codex",
-          tag: "collie:herd",
+          tag: "ginger:herd",
           renotify: true,
           data: { paneId: "p1" },
         },
@@ -31,7 +31,7 @@ describe("decidePush", () => {
       kind: "show",
       title: "2 agents need you",
       body: "claude, codex",
-      tag: "collie:herd",
+      tag: "ginger:herd",
       paneId: "p1",
       renotify: true,
     });
@@ -42,16 +42,16 @@ describe("decidePush", () => {
       kind: "show",
       title: "Ginger",
       body: "",
-      tag: "collie:test",
+      tag: "ginger:test",
       paneId: "test",
       renotify: false,
     });
   });
 
-  test("a push with no paneId and no tag shares the generic 'collie' slot", () => {
+  test("a push with no paneId and no tag shares the generic 'ginger' slot", () => {
     expect(decidePush({ title: "hi" }, false)).toMatchObject({
       kind: "show",
-      tag: "collie",
+      tag: "ginger",
       paneId: undefined,
     });
   });
@@ -60,15 +60,15 @@ describe("decidePush", () => {
     expect(
       decidePush(
         {
-          title: "Collie 0.12.0 available",
-          body: "collie-ctl.sh update",
+          title: "Ginger 0.12.0 available",
+          body: "ginger-ctl.sh update",
           data: { target: "settings" },
         },
         false,
       ),
     ).toMatchObject({
       kind: "show",
-      title: "Collie 0.12.0 available",
+      title: "Ginger 0.12.0 available",
       target: "settings",
       paneId: undefined,
     });
@@ -83,7 +83,7 @@ describe("decidePush", () => {
 
 describe("tagFor", () => {
   test("per-pane vs generic slot", () => {
-    expect(tagFor("p1")).toBe("collie:p1");
-    expect(tagFor(undefined)).toBe("collie");
+    expect(tagFor("p1")).toBe("ginger:p1");
+    expect(tagFor(undefined)).toBe("ginger");
   });
 });

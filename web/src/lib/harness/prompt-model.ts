@@ -36,7 +36,7 @@ export interface PromptOption {
  *
  *   - `focused` — while `❯` sits on the row the field owns the keyboard, and the dialog routes every
  *     digit into it AS TEXT instead of answering. No button on this dialog can fire.
- *   - `text` — what the box holds. Empty (the row shows its placeholder) is the only state Collie
+ *   - `text` — what the box holds. Empty (the row shows its placeholder) is the only state Ginger
  *     will type into: re-entering a non-empty field puts the caret at position 0, so our text would
  *     be PREPENDED to a sentence someone else is mid-way through writing.
  *

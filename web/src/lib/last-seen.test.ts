@@ -46,10 +46,10 @@ describe("the write-through last-seen cache", () => {
   // Every read is total: a hand-edited or format-drifted entry reads as a miss, never a throw — a
   // cache miss costs a stale render, an exception costs the whole boot this cache exists to save.
   it.each([
-    ["not json at all", "collie:last-snapshot:", "{{{"],
-    ["a json array", "collie:last-snapshot:", "[]"],
-    ["an entry with no stamp", "collie:last-snapshot:", JSON.stringify({ value: {} })],
-    ["a pane with no stamp line", "collie:last-pane: w1:p1", "just text"],
+    ["not json at all", "ginger:last-snapshot:", "{{{"],
+    ["a json array", "ginger:last-snapshot:", "[]"],
+    ["an entry with no stamp", "ginger:last-snapshot:", JSON.stringify({ value: {} })],
+    ["a pane with no stamp line", "ginger:last-pane: w1:p1", "just text"],
   ])("treats %s as a miss", (_name, key, raw) => {
     sessionStorage.setItem(key, raw);
     expect(loadLastSnapshot(undefined) ?? loadLastPaneText(undefined, "w1:p1")).toBeNull();

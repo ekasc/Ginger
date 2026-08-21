@@ -57,7 +57,7 @@ describe("loop guard — auto-reload at most once per build id", () => {
   it("shows the banner instead of reloading when already auto-reloaded for this id", () => {
     const reload = vi.fn();
     __setReloadImpl(reload);
-    sessionStorage.setItem(`collie:auto-reloaded-for=${STALE}`, "1"); // pretend we already reloaded
+    sessionStorage.setItem(`ginger:auto-reloaded-for=${STALE}`, "1"); // pretend we already reloaded
     observeServerBuild(STALE);
     observeServerBuild(STALE); // confirmed, but already-reloaded → banner, NOT another reload
     expect(reload).not.toHaveBeenCalled();
@@ -68,7 +68,7 @@ describe("loop guard — auto-reload at most once per build id", () => {
     __setReloadImpl(vi.fn());
     observeServerBuild(STALE);
     observeServerBuild(STALE);
-    expect(sessionStorage.getItem(`collie:auto-reloaded-for=${STALE}`)).not.toBeNull();
+    expect(sessionStorage.getItem(`ginger:auto-reloaded-for=${STALE}`)).not.toBeNull();
   });
 });
 
@@ -97,7 +97,7 @@ describe("update path — fires regardless of service-worker presence (checkForU
   });
 
   it("loop guard still holds with a SW in play: already-updated id → banner, checkForUpdate not called", () => {
-    sessionStorage.setItem(`collie:auto-reloaded-for=${STALE}`, "1");
+    sessionStorage.setItem(`ginger:auto-reloaded-for=${STALE}`, "1");
     observeServerBuild(STALE);
     observeServerBuild(STALE);
     expect(vi.mocked(checkForUpdate)).not.toHaveBeenCalled();

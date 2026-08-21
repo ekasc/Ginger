@@ -14,7 +14,7 @@ import type { OperatorCommand, OperatorKeyRow } from "@/lib/types";
 // snapshot: this is startup config on the bridge side (loadConfig() runs once, bridge/index.ts), so
 // re-reading it every tick would spend bytes on a value that cannot change without a bridge
 // restart. Which is also why changing it takes a bridge restart AND a page load, not just the
-// restart — the same contract every other COLLIE_* var has, and what `.env.example` promises.
+// restart — the same contract every other GINGER_* var has, and what `.env.example` promises.
 //
 // A FAILED FETCH IS NOT AN ERROR STATE. With no rows, every pane falls back to its shipped catalog,
 // which is exactly what a user without this var already sees. So a refusal (read-only

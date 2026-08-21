@@ -1,9 +1,10 @@
 # CLAUDE.md — working agreement for this repo
 
-**Collie** (repo `AltanS/collie`) — a phone web UI for your Herdr agent herd, served over
-Tailscale. A mobile-first PWA (Vite + React + TS + Tailwind v4 + shadcn) plus a Bun/TS bridge that
+**Ginger** — a phone web UI for your Herdr agent herd, served over
+Tailscale. Ginger is a fork of [`AltanS/collie`](https://github.com/AltanS/collie) (upstream issues,
+PRs and release history referenced throughout these docs point at that repo). A mobile-first PWA (Vite + React + TS + Tailwind v4 + shadcn) plus a Bun/TS bridge that
 talks to Herdr's Unix socket, letting you monitor and reply to agents from a phone. The Herdr
-plugin id is `herdr.collie` (manifest: `herdr-plugin.toml`). Orientation:
+plugin id is `herdr.ginger` (manifest: `herdr-plugin.toml`). Orientation:
 [`README.md`](./README.md) · [`ARCHITECTURE.md`](./ARCHITECTURE.md) · verified API
 [`HERDR_API.md`](./HERDR_API.md) · decisions [`.adr/`](./.adr/) · adding a harness
 [`HARNESS_CONTRIBUTING.md`](./HARNESS_CONTRIBUTING.md).
@@ -60,7 +61,7 @@ a fork PR does carry a release commit, cherry-pick the functional commits with `
 Doc-only changes (`*.md`) don't need a bump. This is enforced two ways, but **you are the first
 line — do it as part of the change, not after**:
 
-- `scripts/check-version.sh` runs inside `scripts/collie-ctl.sh build` (a release can't build while
+- `scripts/check-version.sh` runs inside `scripts/ginger-ctl.sh build` (a release can't build while
   versions disagree).
 - A **git pre-commit hook** (`scripts/git-hooks/pre-commit`, activate once with
   `scripts/install-hooks.sh`) blocks commits where functional code changed but the version didn't.
@@ -68,7 +69,7 @@ line — do it as part of the change, not after**:
 
 **Tag the release when you push it.** Cutting a release means the three version files + the newest
 `CHANGELOG.md` heading agree on `x.y.z` (steps 1–3). When that release lands on `main` and you push,
-**always push a matching annotated git tag with it** — `git tag -a vX.Y.Z -m "Collie X.Y.Z" && git
+**always push a matching annotated git tag with it** — `git tag -a vX.Y.Z -m "Ginger X.Y.Z" && git
 push origin vX.Y.Z` (or `git push --follow-tags` so the tag ships *with* the release). One `v<x.y.z>`
 tag per shipped version on the remote. Not hook-enforced — it's on you. (Adding/adjusting this note is
 a doc-only change and needs no version bump.)
@@ -76,8 +77,8 @@ a doc-only change and needs no version bump.)
 **Update notice (user-facing).** The app's in-app update banner links to the newest release's GitHub
 page and shows the command to run. Pushing a `v*` tag auto-creates that GitHub Release (with the
 commands) via `.github/workflows/release.yml`. **Always express user-facing update/restart
-instructions as Herdr plugin actions** — `herdr plugin action invoke update --plugin herdr.collie`
-(or `restart`) — never `collie-ctl.sh …` / `systemctl … collie`, which depend on the caller's cwd and
+instructions as Herdr plugin actions** — `herdr plugin action invoke update --plugin herdr.ginger`
+(or `restart`) — never `ginger-ctl.sh …` / `systemctl … ginger`, which depend on the caller's cwd and
 the unit name; the Herdr action runs from anywhere.
 
 ## Build / run (operational facts that are easy to forget)
@@ -92,19 +93,19 @@ the unit name; the Herdr action runs from anywhere.
   The bridge serves `web/dist` **from disk at request time**, so on the deployment host
   a rebuild is **immediately live — no restart**.
 - **Backend changes** (`bridge/*.ts`): Bun does **not** hot-reload the service — you must
-  `systemctl --user restart collie`. Forgetting this is the #1 "my change didn't take" trap.
-- `bun run build` (root) and `collie-ctl.sh build` **typecheck both sides first** (root tsc + web
+  `systemctl --user restart ginger`. Forgetting this is the #1 "my change didn't take" trap.
+- `bun run build` (root) and `ginger-ctl.sh build` **typecheck both sides first** (root tsc + web
   tsc), then build web to `dist-staging` and swap it in atomically — a failed build never empties a
   live `web/dist`. Bare `cd web && bun run build` still skips typechecking; don't ship from it.
 - **Tests:** frontend `cd web && bun run test` (Vitest + jsdom + Testing Library + MSW; no headless
   browser); backend `bun run test` at the root — Bun's own runner over every pure-logic module in
   `bridge/` (access checks, state engine, config, journal adapters, notifications, uploads, …) plus
-  `scripts/collie-ctl.test.sh`, which exercises the ctl lifecycle in a sandboxed HOME.
+  `scripts/ginger-ctl.test.sh`, which exercises the ctl lifecycle in a sandboxed HOME.
   A **pre-push hook** (`scripts/git-hooks/pre-push`) runs **both** before
   every push — override once with `SKIP_TESTS=1 git push`. The bits that genuinely need `Bun.serve` /
   `Bun.connect` (HTTP handlers, the socket client) stay unit-untested — Vitest-on-Node can't run them,
   so keep new backend logic pure/injectable enough for `bun test`, or exercise it through `web/`.
-- Service: `systemd --user` unit `collie` on the deployment host; logs `journalctl --user -u collie -f`.
+- Service: `systemd --user` unit `ginger` on the deployment host; logs `journalctl --user -u ginger -f`.
 - **Dependencies must be 7 days old to install** (`bunfig.toml` + `web/bunfig.toml`, mirrored in
   `.npmrc` for npm users) — a compromised release is usually pulled within hours. A brand-new
   version resolving to an older one is the rule working, not a bug; CI's `--frozen-lockfile` is
@@ -122,7 +123,7 @@ the unit name; the Herdr action runs from anywhere.
   followed by `revalidator.revalidate()`. There is **no TanStack Query** — don't reintroduce it.
 - Routes (`web/src/router.tsx`): `/`, `/space/:spaceId`, `/settings`, `/pane/:paneId` and
   `/pane/:paneId/history`. The router instance is module-scoped so it keeps its location.
-- **The idle lock pauses; it does not gate.** It only appears when Collie is left *open, visible and
+- **The idle lock pauses; it does not gate.** It only appears when Ginger is left *open, visible and
   untouched* — a hidden page never locks, and returning to the foreground auto-resumes. It covers a
   still-mounted router (unmounting it ate in-progress composer drafts) and pauses polling through
   `lib/idle.ts`. Don't restore it as a security control or re-describe it as one
@@ -157,17 +158,17 @@ the unit name; the Herdr action runs from anywhere.
   threshold collapses in the input box to `[Pasted text #N +M lines]`; the guard accepts that token as
   send evidence only when it is consistent with the message just typed. Don't try to dodge the
   threshold by chunking sends ([ADR 0010](./.adr/0010-long-sends-are-verified-via-the-paste-placeholder.md)).
-- **A password prompt is recognised so Collie can SAY what it is, never so it can send** — no
+- **A password prompt is recognised so Ginger can SAY what it is, never so it can send** — no
   automatic Enter, no relaxed verification, no secret channel; the remedy offered is the operator's
-  own tap on "Type" ([ADR 0017](./.adr/0017-recognising-a-password-prompt-changes-what-collie-says.md)).
+  own tap on "Type" ([ADR 0017](./.adr/0017-recognising-a-password-prompt-changes-what-ginger-says.md)).
   Recognition does one thing on its own: it drops the stored draft and stops persisting keystrokes.
 - Pane output is rendered as **React text nodes** (never `innerHTML`); the ANSI parser only derives
   colors/weights. Keep it that way — it's the XSS boundary. Strict CSP + same-origin gate stay.
-- **Collie runs no terminal emulator** — `pane.read` returns Herdr's already-rendered grid, so the
+- **Ginger runs no terminal emulator** — `pane.read` returns Herdr's already-rendered grid, so the
   parser needs colour and nothing else. Don't add one on either side, and don't reach for
   `terminal session observe`/`control`: a stale mirror is a transport problem, cursor position is an
   upstream ask, and `control` resizes the *shared* PTY
-  ([ADR 0008](./.adr/0008-collie-does-not-run-a-terminal-emulator.md)).
+  ([ADR 0008](./.adr/0008-ginger-does-not-run-a-terminal-emulator.md)).
 - **Never use a `dark:` variant inside the mirror `<pre>`** — it tracks the root theme, which is
   backwards in a surface that renders dark under every theme and inverts in light
   ([ADR 0002](./.adr/0002-invert-the-light-terminal-mirror.md)). Fails silently;
@@ -175,7 +176,7 @@ the unit name; the Herdr action runs from anywhere.
 - **The plan dialog's last row is a text input, and it is never a button** — its label is only a
   placeholder while the box is empty, and its digit merely focuses the field. While `❯` sits on it the
   terminal swallows every digit as a character, so no button on that dialog may be pressable; while it
-  holds text, Collie must not type into it (the caret resets to position 0, so it would prepend). A
+  holds text, Ginger must not type into it (the caret resets to position 0, so it would prepend). A
   long value **wraps** the row rather than windowing it, which re-flows the screen above — so nothing
   may read that row as one line, and no mid-flight identity may reach above the question.
   Feedback is sent as a verified sequence, never a keystroke — the ground truth for every state is
@@ -210,12 +211,12 @@ grammar, the probe catches on-disk format drift.
 ## Security posture (don't regress)
 
 Loopback bind only · exactly one hardened front door — `tailscale serve` (never `funnel`) or a
-conforming reverse proxy per DEPLOYMENT.md Variant C (`COLLIE_SKIP_SERVE=1`) · same-origin gate ·
+conforming reverse proxy per DEPLOYMENT.md Variant C (`GINGER_SKIP_SERVE=1`) · same-origin gate ·
 optional identity/device gates · strict CSP. A socket call can type into a real terminal — treat the bridge as
 remote shell access.
 
-**Collie manages exactly one front door: `tailscale serve`** — `collie-ctl.sh` publishes it, records
+**Ginger manages exactly one front door: `tailscale serve`** — `ginger-ctl.sh` publishes it, records
 the mapping in `tailscale-managed-handler`, and only ever tears down a mapping matching that record.
-Every other tunnel (NetBird, ZeroTier, Cloudflare Tunnel) is `COLLIE_SKIP_SERVE=1` + DEPLOYMENT.md
-Variant E: the operator owns the ingress, Collie publishes nothing. **Don't add a second managed front
+Every other tunnel (NetBird, ZeroTier, Cloudflare Tunnel) is `GINGER_SKIP_SERVE=1` + DEPLOYMENT.md
+Variant E: the operator owns the ingress, Ginger publishes nothing. **Don't add a second managed front
 door** — [ADR 0001](./.adr/0001-one-managed-front-door.md).

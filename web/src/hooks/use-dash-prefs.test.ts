@@ -87,7 +87,7 @@ describe("useDashPrefs", () => {
   });
 
   it("reads back a corrupt stored value as the defaults instead of throwing", () => {
-    localStorage.setItem("collie:dash-prefs:v1", "{not json");
+    localStorage.setItem("ginger:dash-prefs:v1", "{not json");
     const { result } = renderHook(() => useDashPrefs());
     expect(result.current.prefs.recentDir).toBe("newest");
   });

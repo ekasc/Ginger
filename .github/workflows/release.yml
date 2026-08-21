@@ -37,13 +37,13 @@ jobs:
             echo "Update the plugin — advances the checkout, rebuilds, restarts (runs from any directory):"
             echo
             echo '```'
-            echo "herdr plugin action invoke update --plugin herdr.collie"
+            echo "herdr plugin action invoke update --plugin herdr.ginger"
             echo '```'
             echo
             echo "Or just restart the bridge to pick up an already-built change:"
             echo
             echo '```'
-            echo "herdr plugin action invoke restart --plugin herdr.collie"
+            echo "herdr plugin action invoke restart --plugin herdr.ginger"
             echo '```'
           } > "$notes"
           echo "file=$notes" >> "$GITHUB_OUTPUT"
@@ -51,4 +51,4 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "Collie $GITHUB_REF_NAME" --notes-file "${{ steps.notes.outputs.file }}"
+        run: gh release create "$GITHUB_REF_NAME" --title "Ginger $GITHUB_REF_NAME" --notes-file "${{ steps.notes.outputs.file }}"
