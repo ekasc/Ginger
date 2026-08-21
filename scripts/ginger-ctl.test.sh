@@ -219,11 +219,13 @@ test_missing_tailscale_cli() {
   setup_case tailscale-missing
   ln -s "$(command -v dirname)" "${BIN_DIR}/dirname"
   ln -s "$(command -v tr)" "${BIN_DIR}/tr"
-  # A stub bun keeps resolve_bun inside the sandbox. Without it, the absolute-path fallbacks find a
-  # real bun (e.g. /opt/homebrew/bin/bun) and prepend its directory to PATH — which on a Homebrew
-  # Mac also holds the real tailscale, so the "missing CLI" this test stages quietly reappears.
-  printf '#!/bin/sh\nexit 0\n' > "${BIN_DIR}/bun"
-  chmod +x "${BIN_DIR}/bun"
+  # Stubs for every runtime the ctl resolves (node, pnpm) keep resolution inside the sandbox. Without
+  # them, the absolute-path fallbacks find a real node/pnpm and prepend their directories to PATH —
+  # which on a Homebrew Mac also holds the real tailscale, so the "missing CLI" this test stages
+  # quietly reappears.
+  printf '#!/bin/sh\nexit 0\n' > "${BIN_DIR}/node"
+  printf '#!/bin/sh\nexit 0\n' > "${BIN_DIR}/pnpm"
+  chmod +x "${BIN_DIR}/node" "${BIN_DIR}/pnpm"
   cat > "${CONFIG_DIR}/.env" <<'EOF'
 GINGER_PORT=8787
 EOF
@@ -350,7 +352,8 @@ source "$CTL"
 ensure_build() { return 0; }
 have_systemd() { return 1; }
 have_launchd() { return 1; }   # pin the unsupervised nohup fallback, which is what this asserts
-BUN=/bin/true
+NODE=/bin/true
+PNPM=/bin/true
 cmd_serve() { echo "error: simulated serve failure" >&2; return 1; }
 print_status_banner() { echo "BANNER"; }
 cmd_start
@@ -391,14 +394,15 @@ source "$CTL"
 ensure_build() { return 0; }
 have_systemd() { return 1; }
 have_launchd() { return 0; }
-BUN=/bin/true
+NODE=/bin/true
+PNPM=/bin/true
 cmd_serve() { return 0; }
 print_status_banner() { echo "BANNER"; }
 kill() { printf '%s\n' "\$*" >> "$kill_calls"; }
 # Stand in for the process table: 4242 is still our bridge, 4243 is whatever recycled that pid.
 ps() {
   case " \$* " in
-    *" 4242 "*) echo "/opt/homebrew/bin/bun run /x/bridge/index.ts" ;;
+    *" 4242 "*) echo "/opt/homebrew/bin/node /x/node_modules/tsx/dist/cli.mjs /x/bridge/index.ts" ;;
     *" 4243 "*) echo "/Applications/Something.app/Contents/MacOS/Something" ;;
   esac
 }
@@ -701,7 +705,8 @@ source "$CTL"
 ensure_build() { return 0; }
 have_systemd() { return 1; }
 have_launchd() { return 0; }
-BUN=/bin/true
+NODE=/bin/true
+PNPM=/bin/true
 sleep() { :; }   # the backoff is the point; waiting for it is not
 cmd_serve() { return 0; }
 print_status_banner() { echo "BANNER"; }
@@ -734,8 +739,8 @@ EOF
   assert_eq "$(grep -c '^bootstrap ' "$LAUNCHCTL_CALLS")" 3
 }
 
-# A bun that reports only how it was found: its own path, and the PATH it inherited.
-install_fake_bun() {
+# A fake runtime that records how it was found: its own path, and the PATH it inherited.
+install_fake_node() {
   local target="$1" calls="$2"
   mkdir -p "$(dirname "$target")"
   cat > "$target" <<EOF
@@ -746,42 +751,38 @@ EOF
   chmod +x "$target"
 }
 
-# Herdr spawns plugin actions with a minimal environment — no login shell, so ~/.bun/bin is simply
-# absent from PATH and resolving with \`command -v bun\` alone found nothing. Because \`update\` pulls
-# BEFORE it builds, that left the checkout ahead of the web/dist still being served while every
-# version string reported the new release. Pin both halves of the fix: which Bun gets chosen, and
-# that its directory reaches child processes on PATH (the Tailscale ownership probe, and the children
-# `bun run build` spawns, look up a bare `bun` themselves).
-test_bun_resolution() {
-  setup_case bun-resolution
+# Herdr spawns plugin actions with a minimal environment — no login shell, so nvm/fnm paths are
+# simply absent from PATH and resolving with `command -v node` alone finds nothing. Pin both halves
+# of the fix: which node gets chosen from the fallback list, and that its directory reaches child
+# processes on PATH (installs and builds spawn children that look up a bare `node` themselves).
+test_node_resolution() {
+  setup_case node-resolution
   ln -s "$(command -v dirname)" "${BIN_DIR}/dirname"
   local calls="${CASE_DIR}/calls"
 
-  install_fake_bun "${HOME_DIR}/.bun/bin/bun" "$calls"
-  # PATH holds no bun at all — this IS the Herdr-action environment. Resolution has to reach into
-  # $HOME, and the fixture wins over any real bun in /usr/bin because ~/.bun/bin is tried first.
-  # $BUN_INSTALL is scrubbed: a developer running these tests from a shell where Bun's installer
-  # exported it would otherwise resolve their REAL bun and the fixture would never be consulted.
-  env -u BUN_INSTALL HOME="$HOME_DIR" HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR" PATH="$BIN_DIR" \
+  install_fake_node "${HOME_DIR}/.local/bin/node" "$calls"
+  # PATH holds no node at all — this IS the Herdr-action environment. Resolution has to reach into
+  # $HOME, and the fixture wins over any real node in /usr/local because ~/.local/bin is tried first.
+  env -u NODE_BIN HOME="$HOME_DIR" HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR" PATH="$BIN_DIR" \
     /bin/bash "$CTL" push-test
-  assert_eq "$(cut -d'|' -f1 "$calls")" "${HOME_DIR}/.bun/bin/bun"
+  assert_eq "$(cut -d'|' -f1 "$calls")" "${HOME_DIR}/.local/bin/node"
   case "$(cut -d'|' -f2- "$calls")" in
-    "${HOME_DIR}/.bun/bin:"*) ;;
-    *) fail "resolved Bun's directory never reached children on PATH" ;;
+    "${HOME_DIR}/.local/bin:"*) ;;
+    *) fail "resolved node's directory never reached children on PATH" ;;
   esac
 
-  # $BUN_INSTALL is the operator's explicit choice, so it outranks the default ~/.bun.
-  install_fake_bun "${CASE_DIR}/alt/bin/bun" "$calls"
+  # A candidate earlier in the fallback list outranks ~/.local/bin: NODE_BIN wins.
+  install_fake_node "${HOME_DIR}/tools/node/bin/node" "$calls"
   HOME="$HOME_DIR" HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR" PATH="$BIN_DIR" \
-    BUN_INSTALL="${CASE_DIR}/alt" /bin/bash "$CTL" push-test
-  assert_eq "$(cut -d'|' -f1 "$calls")" "${CASE_DIR}/alt/bin/bun"
+    NODE_BIN="${HOME_DIR}/tools/node" /bin/bash "$CTL" push-test
+  assert_eq "$(cut -d'|' -f1 "$calls")" "${HOME_DIR}/tools/node/bin/node"
 }
 
 # `command -v` reports a function or alias as a BARE word, and the plugin .env is sourced before we
-# resolve — so a `bun()` defined there yields dirname `.`, and prepending that would hand every later
-# `git` / `systemctl` / `tailscale` a cwd-relative lookup. Only absolute paths reach PATH.
-test_non_absolute_bun_never_reaches_path() {
-  setup_case bun-not-absolute
+# resolve — so a `pnpm()` defined there yields dirname `.`, and prepending that would hand every
+# later `git` / `systemctl` / `tailscale` a cwd-relative lookup. Only absolute paths reach PATH.
+test_non_absolute_pnpm_never_reaches_path() {
+  setup_case pnpm-not-absolute
   local harness="${CASE_DIR}/harness.sh"
   cat > "$harness" <<EOF
 #!/usr/bin/env bash
@@ -789,21 +790,21 @@ set -euo pipefail
 export HOME="$HOME_DIR"
 export HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR"
 export PATH="$BIN_DIR:$BASE_PATH"
-bun() { :; }   # what a doctored .env would leave behind
+pnpm() { :; }   # what a doctored .env would leave behind
 source "$CTL"
 echo "PATH=\$PATH"
 EOF
   bash "$harness" > "${CASE_DIR}/path.out" 2>&1 ||
-    fail "sourcing the script with a bun function failed"
+    fail "sourcing the script with a pnpm function failed"
   case "$(cat "${CASE_DIR}/path.out")" in
-    *"PATH=.:"*|*":.:"*) fail "a non-absolute Bun put the CWD on PATH" ;;
+    *"PATH=.:"*|*":.:"*) fail "a non-absolute pnpm put the CWD on PATH" ;;
   esac
 }
 
 # An empty resolution must still be reported and exit non-zero — that message is all an operator on a
-# host genuinely without Bun gets, and it's what stops a build from half-finishing.
-test_missing_bun_still_reports() {
-  setup_case bun-missing
+# host genuinely without Node gets, and it's what stops a build from half-finishing.
+test_missing_node_still_reports() {
+  setup_case node-missing
   local harness="${CASE_DIR}/harness.sh"
   cat > "$harness" <<EOF
 #!/usr/bin/env bash
@@ -812,15 +813,15 @@ export HOME="$HOME_DIR"
 export HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR"
 export PATH="$BIN_DIR:$BASE_PATH"
 source "$CTL"
-BUN=""
+NODE=""
 cmd_build
 EOF
   set +e
   bash "$harness" > "${CASE_DIR}/build.out" 2>&1
   rc=$?
   set -e
-  [ "$rc" -ne 0 ] || fail "cmd_build with no Bun reported success"
-  assert_contains "$(cat "${CASE_DIR}/build.out")" 'bun not found'
+  [ "$rc" -ne 0 ] || fail "cmd_build with no Node reported success"
+  assert_contains "$(cat "${CASE_DIR}/build.out")" 'node not found'
 }
 
 # ── update: the checkout can be in either of the two shapes Ginger is installed in ───────────────
@@ -844,7 +845,7 @@ stage_origin() {
   mkdir -p "$ORIGIN_DIR"
   git_q -C "$ORIGIN_DIR" init -q -b main
   echo "v1" > "${ORIGIN_DIR}/VERSION"
-  echo "lock-v1" > "${ORIGIN_DIR}/bun.lock"
+  echo "lock-v1" > "${ORIGIN_DIR}/pnpm-lock.yaml"
   git_q -C "$ORIGIN_DIR" add -A
   git_q -C "$ORIGIN_DIR" commit -qm "first"
 }
@@ -921,7 +922,7 @@ stage_managed_at() {
 }
 
 # The #63 regression: a Herdr-managed checkout must advance — even with a tracked file dirtied by the
-# build (`bun install` can rewrite the committed lockfiles), which a plain checkout would refuse on,
+# build (an install can rewrite the committed lockfile), which a plain checkout would refuse on,
 # re-breaking update permanently. It must stay detached and stay shallow.
 test_update_advances_a_herdr_managed_checkout() {
   setup_case update-managed
@@ -934,13 +935,13 @@ test_update_advances_a_herdr_managed_checkout() {
   git_q -C "$root" fetch -q --depth 1 origin HEAD
   git_q -C "$root" checkout -q --detach FETCH_HEAD
   advance_origin
-  echo "rewritten-by-bun-install" > "${root}/bun.lock"
+  echo "rewritten-by-install" > "${root}/pnpm-lock.yaml"
 
   local out; out="$(run_update_checkout "$root")" || fail "update_checkout failed: $out"
   assert_contains "$out" "Herdr-managed checkout"
   assert_eq "$(git -C "$root" rev-parse HEAD)" "$(git -C "$ORIGIN_DIR" rev-parse HEAD)"
   assert_eq "$(cat "${root}/VERSION")" "v2"
-  assert_eq "$(cat "${root}/bun.lock")" "lock-v1"   # --force discarded the build's rewrite
+  assert_eq "$(cat "${root}/pnpm-lock.yaml")" "lock-v1"   # --force discarded the build's rewrite
   assert_eq "$(git -C "$root" rev-parse --is-shallow-repository)" "true"
   git -C "$root" symbolic-ref -q HEAD >/dev/null 2>&1 &&
     fail "managed checkout should still be detached"
@@ -1182,10 +1183,10 @@ test_suite_ignores_an_inherited_git_dir() {
 # `push-keys` exists to answer "which .env?" on the operator's behalf, so the thing worth pinning is
 # not the keygen (scripts/push-keys.test.ts covers that) but WHERE the keys land: the same config dir
 # every other verb resolves, with the mode a signing credential needs. Runs the real Bun — the script
-# under test is the wiring between the two, and a faked Bun would test nothing but the argv.
+# under test is the wiring between the two, and a faked runtime would test nothing but the argv.
 test_push_keys_writes_the_resolved_env() {
   setup_case push-keys
-  command -v bun > /dev/null || { echo "  (skipped push-keys: no bun on PATH)"; return 0; }
+  command -v node > /dev/null || { echo "  (skipped push-keys: no node on PATH)"; return 0; }
 
   run_ctl push-keys "mailto:probe@example.com" > "${CASE_DIR}/keys.out" 2>&1 ||
     fail "push-keys failed: $(cat "${CASE_DIR}/keys.out")"
@@ -1223,7 +1224,7 @@ test_push_keys_writes_the_resolved_env() {
 # detach the operator's source of truth, so it is refused instead.
 test_push_keys_refuses_a_symlinked_env() {
   setup_case push-keys-symlink
-  command -v bun > /dev/null || return 0
+  command -v node > /dev/null || return 0
 
   local real="${CASE_DIR}/dotfiles-env"
   printf 'GINGER_PORT=8787\n' > "$real"
@@ -1250,9 +1251,9 @@ test_launchd_status_line
 test_tailnet_acl_warning
 test_qr_subcommand
 test_launchd_bootstrap_retries
-test_bun_resolution
-test_non_absolute_bun_never_reaches_path
-test_missing_bun_still_reports
+test_node_resolution
+test_non_absolute_pnpm_never_reaches_path
+test_missing_node_still_reports
 test_update_advances_a_herdr_managed_checkout
 test_update_fast_forwards_a_linked_clone
 test_update_reports_a_non_git_checkout

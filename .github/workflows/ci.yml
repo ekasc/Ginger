@@ -16,22 +16,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
 
       # The MANDATORY invariant: the three version files + the newest CHANGELOG heading must agree.
       - name: Version consistency
         run: bash scripts/check-version.sh
 
-      - name: Install (root)
-        run: bun install --frozen-lockfile
+      # One workspace install covers web/ too (pnpm-workspace.yaml).
+      - name: Install (workspace)
+        run: pnpm install --frozen-lockfile
       - name: Typecheck (root)
-        run: bun run typecheck
-      - name: Test (bridge)
-        run: bun run test
+        run: pnpm run typecheck
+      - name: Test (bridge + scripts)
+        run: pnpm exec vitest run
 
-      - name: Install (web)
-        run: cd web && bun install --frozen-lockfile
       - name: Typecheck (web)
-        run: cd web && bun run typecheck
+        run: pnpm --filter ginger-web typecheck
       - name: Test (web)
-        run: cd web && bun run test
+        run: pnpm --filter ginger-web test

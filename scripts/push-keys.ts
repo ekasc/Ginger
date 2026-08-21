@@ -16,6 +16,21 @@
 // nothing.
 import { chmod, lstat, readFile, rename, writeFile } from "node:fs/promises";
 import { generateKeyPairSync } from "node:crypto";
+import { pathToFileURL } from "node:url";
+
+/**
+ * "Was this file the process entrypoint?" — Bun exposes import.meta.main; Node does not. Compare
+ * the module URL against argv[1], which tsx/node set to the executed script's real path.
+ */
+function isMain(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return import.meta.url === pathToFileURL(entry).href;
+  } catch {
+    return false;
+  }
+}
 
 /** The three vars that turn push on, in the order they are written. */
 export const VAPID_KEYS = [
@@ -128,7 +143,7 @@ export function validateSubject(subject: string): string {
 export const DEFAULT_SUBJECT = "mailto:admin@example.com";
 
 // Sourced by scripts/push-keys.test.ts rather than run: the pure halves above are the testable part.
-if (import.meta.main) {
+if (isMain()) {
   const argv = process.argv.slice(2);
   const force = argv.includes("--force");
   const [envPath, subjectArg] = argv.filter((a) => a !== "--force");
@@ -230,7 +245,7 @@ if (import.meta.main) {
     await import("web-push");
   } catch {
     console.log(
-      "  ⚠ `web-push` isn't installed, so the bridge still can't SEND — run `bun install` in the checkout.",
+      "  ⚠ `web-push` isn't installed, so the bridge still can't SEND — run `pnpm install` in the checkout.",
     );
   }
 

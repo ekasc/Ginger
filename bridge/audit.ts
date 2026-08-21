@@ -3,7 +3,7 @@ import { appendFile } from "node:fs/promises";
 // Append-only audit trail of write-level actions (a socket call can type into a real terminal, so
 // who-did-what-when is worth recording). One JSONL line per action at `<stateDir>/audit.log`
 // (created 0600 — it may echo reply text). The line format is a pure, tested function; the writer
-// takes an injectable append so the disk side is decoupled from `bun test`. Crucially, an audit
+// takes an injectable append so the disk side is decoupled from the test runner. Crucially, an audit
 // failure must NEVER fail the user's action — record() swallows and logs, never throws.
 
 /** Cap on any single string value written into a line — a 2 000-char reply becomes a 120-char preview. */

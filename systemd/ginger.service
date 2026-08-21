@@ -15,7 +15,7 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 WorkingDirectory=@PLUGIN_ROOT@
-ExecStart=@BUN@ run @PLUGIN_ROOT@/bridge/index.ts
+ExecStart=@NODE@ @PLUGIN_ROOT@/node_modules/tsx/dist/cli.mjs @PLUGIN_ROOT@/bridge/index.ts
 Restart=on-failure
 RestartSec=5
 # Hardening: the bridge is remote shell access, so deny privilege escalation and give it a private

@@ -5,10 +5,26 @@
 // A plain dependency, NOT an optional one like web-push (bridge/push.ts). The distinction is which
 // contract it belongs to: push is optional at RUNTIME (no VAPID keys, no push, bridge unaffected),
 // whereas this is a first-class subcommand whose own test suite gates every push. Declaring it
-// optional while `bun run test` can't pass without it would be two contracts disagreeing. The import
-// is still guarded, because a checkout that hasn't run `bun install` yet should hear why rather than
+// optional while `pnpm test` cannot pass without it would be two contracts disagreeing. The import
+// is still guarded, because a checkout that has not run `pnpm install` yet should hear why rather than
 // eat a module-resolution stack trace.
 type QrModule = typeof import("qrcode-terminal");
+import { pathToFileURL } from "node:url";
+
+/**
+ * "Was this file the process entrypoint?" — Bun exposes import.meta.main; Node does not. Compare
+ * the module URL against argv[1], which tsx/node set to the executed script's real path.
+ */
+function isMain(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return import.meta.url === pathToFileURL(entry).href;
+  } catch {
+    return false;
+  }
+}
+
 
 // A QR is a promise that scanning it gets you somewhere, so refuse what wouldn't survive the round
 // trip rather than drawing a code that resolves to nothing. Well above any real tailnet URL — it's a
@@ -61,7 +77,7 @@ export async function renderQr(url: string): Promise<string> {
   try {
     qrcode = (await import("qrcode-terminal")).default as unknown as QrModule;
   } catch {
-    throw new Error("qrcode-terminal isn't installed — run 'bun install' in the plugin root");
+    throw new Error("qrcode-terminal isn't installed — run 'pnpm install' in the plugin root");
   }
   const code = await new Promise<string>((resolve) =>
     qrcode.generate(url, { small: true }, (out: string) => resolve(out)),
@@ -69,7 +85,7 @@ export async function renderQr(url: string): Promise<string> {
   return colourAndPad(code);
 }
 
-if (import.meta.main) {
+if (isMain()) {
   const url = process.argv[2];
   if (!url) {
     console.error("usage: qr.ts <url>");

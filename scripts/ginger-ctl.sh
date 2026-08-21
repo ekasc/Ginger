@@ -49,29 +49,29 @@ SERVE_MODE="${GINGER_SERVE_MODE:-https}"
 # Records the ONE `tailscale serve` root mount Ginger published, so teardown can prove the mapping
 # it is about to remove is still the one it created. Format: `<mode>:<port>|<HostPort>|<proxy>`.
 TAILSCALE_HANDLER_FILE="${CONFIG_DIR}/tailscale-managed-handler"
-# Find Bun on PATH, then in the usual install locations.
+# Find Node, pnpm and tsx on PATH, then in the usual install locations.
 #
-# Herdr spawns plugin actions with a minimal environment — no login shell, so nothing has sourced the
-# line `bun` puts in your profile and `~/.bun/bin` is simply absent from PATH. `update` therefore
+# Herdr spawns plugin actions with a minimal environment — no login shell, so nothing has sourced
+# the lines nvm/fnm/volta put in your profile and node may be absent from PATH. `update` therefore
 # pulled the new commit and then failed its build, leaving the checkout AHEAD of the web/dist being
 # served while every version string reported the new release. The systemd unit is written with an
 # absolute ExecStart, so the running service kept working and the breakage was visible only in the
 # plugin log — which is how it went unnoticed across four separate invocations.
 #
-# An empty result is still fine: callers already report "bun not found" and exit.
-resolve_bun() {
+# An empty result is still fine: callers already report "node not found" and exit.
+resolve_node() {
   local candidate
-  if candidate="$(command -v bun 2>/dev/null)"; then
+  if candidate="$(command -v node 2>/dev/null)"; then
     printf '%s' "$candidate"
     return 0
   fi
   for candidate in \
-    "${BUN_INSTALL:-${HOME}/.bun}/bin/bun" \
-    "${HOME}/.bun/bin/bun" \
-    "${HOME}/.local/bin/bun" \
-    /usr/local/bin/bun \
-    /opt/homebrew/bin/bun \
-    /usr/bin/bun; do
+    "${NODE_BIN:-${HOME}/.local/share/mise/installs/node}/bin/node" \
+    "${HOME}/.nvm/versions/node"/*/bin/node \
+    "${HOME}/.local/bin/node" \
+    /usr/local/bin/node \
+    /opt/homebrew/bin/node \
+    /usr/bin/node; do
     if [ -x "$candidate" ]; then
       printf '%s' "$candidate"
       return 0
@@ -79,22 +79,49 @@ resolve_bun() {
   done
   return 0
 }
-BUN="$(resolve_bun)"
-# Put it on PATH too, not just in $BUN: this script shells out to a bare `bun` (the Tailscale
-# ownership probe), and `bun run build` spawns children that expect to find it themselves.
+
+resolve_pnpm() {
+  local candidate
+  if candidate="$(command -v pnpm 2>/dev/null)"; then
+    printf '%s' "$candidate"
+    return 0
+  fi
+  for candidate in \
+    "$(dirname "$(resolve_node)")/pnpm" \
+    "${HOME}/.local/bin/pnpm" \
+    /usr/local/bin/pnpm \
+    /opt/homebrew/bin/pnpm \
+    /usr/bin/pnpm; do
+    if [ -x "$candidate" ]; then
+      printf '%s' "$candidate"
+      return 0
+    fi
+  done
+  return 0
+}
+NODE="$(resolve_node)"
+PNPM="$(resolve_pnpm)"
+# Invoke tsx through node directly: the .bin shim needs sed/uname/dirname on PATH, which Herdr's
+# minimal spawn environment does not guarantee.
+TSX_RUN() { "$NODE" "${PLUGIN_ROOT}/node_modules/tsx/dist/cli.mjs" "$@"; }
+# Put their dirs on PATH too, not just in $NODE/$PNPM: children spawned by installs and builds
+# expect to find node themselves.
 #
 # ABSOLUTE paths only. `command -v` reports a shell function or alias as a bare word, and the plugin
-# .env is sourced above us — so a `bun()` defined there would resolve to `bun`, whose dirname is `.`,
-# and we'd prepend the CWD to the PATH used for every later `git` / `systemctl` / `tailscale`.
-case "$BUN" in
-  /*)
-    BUN_DIR="$(dirname "$BUN")"
-    case ":${PATH}:" in
-      *":${BUN_DIR}:"*) ;;
-      *) PATH="${BUN_DIR}:${PATH}"; export PATH ;;
-    esac
-    ;;
-esac
+# .env is sourced above us — so a `pnpm()` defined there would resolve to `pnpm`, whose dirname is
+# `.`, and we'd prepend the CWD to the PATH used for every later `git`/`systemctl`/`tailscale`.
+for _tool_dir in "$(dirname "$NODE")" "$(dirname "$PNPM")"; do
+  case "$_tool_dir" in
+    /*)
+      case ":${PATH}:" in
+        *":${_tool_dir}:"*) ;;
+        *) PATH="${_tool_dir}:${PATH}"; export PATH ;;
+      esac
+      ;;
+  esac
+done
+unset _tool_dir
+
 WEB_DIST="${PLUGIN_ROOT}/web/dist/index.html"
 
 have_systemd() { command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; }
@@ -135,24 +162,21 @@ xml_escape() {
 # Build the Vite/React PWA into web/dist. The bridge serves that directory; without it the API
 # still runs but the UI 503s. Safe to call repeatedly (no-op if already built, unless forced).
 cmd_build() {
-  [ -n "$BUN" ] || { echo "error: bun not found on PATH" >&2; exit 1; }
+  [ -n "$NODE" ] || { echo "error: node not found on PATH" >&2; exit 1; }
   # Version gate: refuse to build a release whose version files / CHANGELOG disagree.
   # Override (e.g. mid-refactor) with SKIP_VERSION_CHECK=1.
   if [ "${SKIP_VERSION_CHECK:-}" != "1" ]; then
     bash "${PLUGIN_ROOT}/scripts/check-version.sh"
   fi
-  # Install BOTH dependency trees before typechecking. The root typecheck (tsconfig `types: ["bun"]`)
-  # resolves @types/bun from the ROOT node_modules; a fresh Herdr checkout ships neither tree, so
-  # without a root install the very first build dies with TS2688 "Cannot find type definition file
-  # for 'bun'" and Herdr rolls the install back (issue #9). It works on the dev host only because a
-  # manual `bun install` left root node_modules behind.
-  ( cd "${PLUGIN_ROOT}" && "$BUN" install )
-  ( cd "${PLUGIN_ROOT}/web" && "$BUN" install )
+  # Install the dependency trees before typechecking. The workspace root install covers web/ too
+  # (pnpm-workspace.yaml), so one lockfile resolution serves both — a fresh Herdr checkout ships no
+  # node_modules at all, and without this the very first build dies on missing @types/node.
+  ( cd "${PLUGIN_ROOT}" && "$PNPM" install )
   # Typecheck BOTH sides before building — the Vite build itself does not typecheck, so a type
   # error would otherwise ship silently. Skip with SKIP_TYPECHECK=1 (same hatch as the pre-push hook).
   if [ "${SKIP_TYPECHECK:-}" != "1" ]; then
-    ( cd "${PLUGIN_ROOT}" && "$BUN" run typecheck )
-    ( cd "${PLUGIN_ROOT}/web" && "$BUN" run typecheck )
+    ( cd "${PLUGIN_ROOT}" && "$PNPM" run typecheck )
+    ( cd "${PLUGIN_ROOT}/web" && "$PNPM" run typecheck )
   fi
   # Staged build + atomic swap. Vite empties its output dir first, so building straight into web/dist
   # would leave it EMPTY with no rollback if the build failed — and the bridge serves web/dist from
@@ -160,7 +184,7 @@ cmd_build() {
   # aborts the function before the swap on any build failure, so a live web/dist survives untouched.
   local staging="${PLUGIN_ROOT}/web/dist-staging"
   rm -rf "$staging"
-  ( cd "${PLUGIN_ROOT}/web" && "$BUN" run build -- --outDir dist-staging --emptyOutDir )
+  ( cd "${PLUGIN_ROOT}/web" && "$PNPM" exec vite build --outDir dist-staging --emptyOutDir )
   # Swap is the LAST step (a near-atomic same-filesystem rename) so the served dir is never half-built.
   rm -rf "${PLUGIN_ROOT}/web/dist"
   mv "$staging" "${PLUGIN_ROOT}/web/dist"
@@ -168,13 +192,13 @@ cmd_build() {
 
 ensure_build() {
   [ -f "$WEB_DIST" ] && return 0
-  [ -n "$BUN" ] || { echo "note: bun not found; cannot build web UI" >&2; return 1; }
+  [ -n "$NODE" ] || { echo "note: node not found; cannot build web UI" >&2; return 1; }
   echo "building web UI (first run)…"
   cmd_build || { echo "warn: web build failed; API will run but the UI will 503 until built" >&2; return 1; }
 }
 
 self_dnsname() {
-  tailscale status --json 2>/dev/null | bun -e \
+  tailscale status --json 2>/dev/null | node -e \
     "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{process.stdout.write(JSON.parse(d).Self.DNSName.replace(/\.\$/,''))}catch{}})"
 }
 
@@ -234,7 +258,7 @@ bridge_ready() {
 # :443). This is a smoke alarm, not a reachability proof.
 tailnet_inbound_blocked() {
   command -v tailscale >/dev/null 2>&1 || return 1
-  [ -n "$BUN" ] || return 1
+  [ -n "$NODE" ] || return 1
   local netmap
   # Bounded, because a diagnostic must never hold the banner hostage: a wedged tailscaled (daemon
   # alive, socket accepting, LocalAPI not answering) would otherwise block `status` — and the tail of
@@ -246,7 +270,7 @@ tailnet_inbound_blocked() {
     netmap="$(tailscale debug netmap 2>/dev/null)" || return 1
   fi
   [ -n "$netmap" ] || return 1
-  printf '%s' "$netmap" | "$BUN" -e \
+  printf '%s' "$netmap" | "$NODE" -e \
     "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{const f=JSON.parse(d).PacketFilter;process.exit(Array.isArray(f)&&f.length===0?0:1)}catch{process.exit(1)}})"
 }
 
@@ -329,7 +353,7 @@ print_status_banner() {
 }
 
 write_unit() {
-  [ -n "$BUN" ] || { echo "error: bun not found on PATH" >&2; exit 1; }
+  [ -n "$NODE" ] || { echo "error: node not found on PATH" >&2; exit 1; }
   mkdir -p "$(dirname "$UNIT_FILE")" "$CONFIG_DIR"
   cat > "$UNIT_FILE" <<EOF
 [Unit]
@@ -341,7 +365,7 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 WorkingDirectory=${PLUGIN_ROOT}
-ExecStart=${BUN} run ${PLUGIN_ROOT}/bridge/index.ts
+ExecStart=${NODE} ${PLUGIN_ROOT}/node_modules/tsx/dist/cli.mjs ${PLUGIN_ROOT}/bridge/index.ts
 Restart=on-failure
 RestartSec=5
 # Hardening: the bridge is remote shell access, so deny privilege escalation and give it a private
@@ -372,7 +396,7 @@ EOF
 # HERDR_PLUGIN_CONFIG_DIR is passed because resolve_config_dir() must not shell out to `herdr` at
 # login, before the server is up.
 write_agent() {
-  [ -n "$BUN" ] || { echo "error: bun not found" >&2; exit 1; }
+  [ -n "$NODE" ] || { echo "error: node not found" >&2; exit 1; }
   mkdir -p "$(dirname "$AGENT_FILE")" "$CONFIG_DIR"
   local x_root x_ctl x_cfg x_log
   x_root="$(xml_escape "$PLUGIN_ROOT")"
@@ -423,11 +447,11 @@ EOF
 # bridge must replace this shell — otherwise KeepAlive guards a wrapper and a crashed bridge looks
 # alive. .env is already sourced above; these exports mirror the unit's Environment= lines.
 cmd_exec_bridge() {
-  [ -n "$BUN" ] || { echo "error: bun not found on PATH" >&2; exit 1; }
+  [ -n "$NODE" ] || { echo "error: node not found on PATH" >&2; exit 1; }
   export GINGER_PORT="$PORT"
   export HERDR_SOCKET_PATH="$SOCKET"
   export HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR"
-  exec "$BUN" run "${PLUGIN_ROOT}/bridge/index.ts"
+  exec "$NODE" "${PLUGIN_ROOT}/node_modules/tsx/dist/cli.mjs" "${PLUGIN_ROOT}/bridge/index.ts"
 }
 
 # The unsupervised tier: a background bridge with a pidfile, no restart-on-crash, nothing at login.
@@ -436,9 +460,9 @@ cmd_exec_bridge() {
 # so it lives here rather than being written twice and drifting.
 start_unsupervised() {
   mkdir -p "$CONFIG_DIR"
-  [ -n "$BUN" ] || { echo "error: bun not found" >&2; exit 1; }
+  [ -n "$NODE" ] || { echo "error: node not found" >&2; exit 1; }
   HERDR_SOCKET_PATH="$SOCKET" GINGER_PORT="$PORT" HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR" \
-    nohup "$BUN" run "${PLUGIN_ROOT}/bridge/index.ts" >>"${CONFIG_DIR}/ginger.log" 2>&1 &
+    nohup "$NODE" "${PLUGIN_ROOT}/node_modules/tsx/dist/cli.mjs" "${PLUGIN_ROOT}/bridge/index.ts" >>"${CONFIG_DIR}/ginger.log" 2>&1 &
   echo $! > "${CONFIG_DIR}/ginger.pid"
   echo "bridge started (pid $(cat "${CONFIG_DIR}/ginger.pid"), unsupervised)"
 }
@@ -666,7 +690,7 @@ detach_onto() {
   else
     git -C "$PLUGIN_ROOT" fetch origin "$1"
   fi
-  # `--force` because cmd_build runs `bun install`, which can rewrite the TRACKED lockfiles: a plain
+  # `--force` because cmd_build runs `pnpm install`, which can rewrite the TRACKED lockfile: a plain
   # checkout would then refuse on the dirty tree and re-break the very update path this fixes.
   # Discarding local edits here matches Herdr's own refresh semantics — its reinstall replaces the
   # managed checkout wholesale.
@@ -849,11 +873,11 @@ remove_tailscale_handler() {
 # This is the evidence teardown checks before removing anything.
 tailscale_root_fingerprint() {
   local host_port="$1" port="$2" status_json result
-  [ -n "$BUN" ] || return 1
+  [ -n "$NODE" ] || return 1
   status_json="$(tailscale serve status --json 2>/dev/null)" || return 1
   result="$(
     printf '%s' "$status_json" |
-      GINGER_SERVE_HOST_PORT="$host_port" GINGER_SERVE_PORT="$port" "$BUN" -e '
+      GINGER_SERVE_HOST_PORT="$host_port" GINGER_SERVE_PORT="$port" "$NODE" -e '
         let data = "";
         process.stdin.on("data", chunk => data += chunk).on("end", () => {
           try {
@@ -975,8 +999,8 @@ stop_tailscale_serve() {
 # never adopted — it belongs to a live process that is not us.
 ensure_tailscale_root_available() {
   local port="$1" protocol="$2" expected_proxy="$3" status_json result
-  [ -n "$BUN" ] || {
-    echo "error: bun is required to inspect Tailscale serve ownership before publishing" >&2
+  [ -n "$NODE" ] || {
+    echo "error: node is required to inspect Tailscale serve ownership before publishing" >&2
     return 1
   }
   if ! status_json="$(tailscale serve status --json 2>/dev/null)"; then
@@ -986,7 +1010,7 @@ ensure_tailscale_root_available() {
   if ! result="$(
     printf '%s' "$status_json" |
       GINGER_SERVE_PORT="$port" GINGER_SERVE_PROTOCOL="$protocol" \
-      GINGER_SERVE_EXPECTED_PROXY="$expected_proxy" "$BUN" -e '
+      GINGER_SERVE_EXPECTED_PROXY="$expected_proxy" "$NODE" -e '
         let data = "";
         process.stdin.on("data", chunk => data += chunk).on("end", () => {
           try {
@@ -1110,7 +1134,7 @@ cmd_status() {
 # screen you never need the URL again, so this is a first-run convenience that shouldn't tax every
 # start. Delegates the drawing to scripts/qr.ts; what lives HERE is which URL is worth a QR at all.
 cmd_qr() {
-  [ -n "$BUN" ] || { echo "error: bun not found on PATH" >&2; exit 1; }
+  [ -n "$NODE" ] || { echo "error: node not found on PATH" >&2; exit 1; }
   local url
   if [ "${GINGER_SKIP_SERVE:-}" = "1" ]; then
     # No managed front door here (ADR 0001) — the operator owns the ingress, and only they can say
@@ -1136,7 +1160,7 @@ cmd_qr() {
       echo "  policy grants access, or another device joins the tailnet. See 'ginger-ctl.sh status'." >&2
     fi
   fi
-  "$BUN" run "${PLUGIN_ROOT}/scripts/qr.ts" "$url"
+  TSX_RUN "${PLUGIN_ROOT}/scripts/qr.ts" "$url"
 }
 
 cmd_logs() {
@@ -1150,8 +1174,8 @@ cmd_version() { ginger_version; }
 # agent to actually block. Delegates to scripts/push-test.ts, which reuses the bridge's Push class;
 # the plugin .env sourced at the top of this script gives it the VAPID keys. Args: [title] [body] [paneId].
 cmd_push_test() {
-  [ -n "$BUN" ] || { echo "error: bun not found on PATH" >&2; exit 1; }
-  "$BUN" run "${PLUGIN_ROOT}/scripts/push-test.ts" "$@"
+  [ -n "$NODE" ] || { echo "error: node not found on PATH" >&2; exit 1; }
+  TSX_RUN "${PLUGIN_ROOT}/scripts/push-test.ts" "$@"
 }
 
 # Generate the VAPID keypair Web Push needs and write it into the plugin .env. This exists because the
@@ -1161,9 +1185,9 @@ cmd_push_test() {
 # same "${CONFIG_DIR}/.env" this script sourced at the top and the unit's EnvironmentFile= points at.
 # Args: [subject] [--force]; scripts/push-keys.ts owns the refusal to silently replace live keys.
 cmd_push_keys() {
-  [ -n "$BUN" ] || { echo "error: bun not found on PATH" >&2; exit 1; }
+  [ -n "$NODE" ] || { echo "error: node not found on PATH" >&2; exit 1; }
   mkdir -p "$CONFIG_DIR"
-  "$BUN" run "${PLUGIN_ROOT}/scripts/push-keys.ts" "${CONFIG_DIR}/.env" "$@"
+  TSX_RUN "${PLUGIN_ROOT}/scripts/push-keys.ts" "${CONFIG_DIR}/.env" "$@"
 }
 
 # Sourced (by scripts/ginger-ctl.test.sh) rather than run: define the functions and stop before the

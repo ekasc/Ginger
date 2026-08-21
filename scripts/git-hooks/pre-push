@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-push guard: typecheck both sides, then run the test suites (backend Bun + web Vitest) before
+# Pre-push guard: typecheck both sides, then run the test suites (backend Vitest + web Vitest) before
 # anything leaves the machine. Install with: scripts/install-hooks.sh (sets core.hooksPath).
 # Override once: SKIP_TYPECHECK=1 git push (skip typecheck) · SKIP_TESTS=1 git push (skip tests).
 set -euo pipefail
@@ -18,16 +18,16 @@ unset "${!GIT_@}" 2>/dev/null || true
 if [ "${SKIP_TYPECHECK:-}" = "1" ]; then
   echo "pre-push: SKIP_TYPECHECK=1 — skipping typecheck" >&2
 else
-  echo "pre-push: typechecking backend (bun run typecheck)…" >&2
-  if ! (cd "$ROOT" && bun run typecheck); then
+  echo "pre-push: typechecking backend (pnpm run typecheck)…" >&2
+  if ! (cd "$ROOT" && pnpm run typecheck); then
     cat >&2 <<'EOF'
 ✗ pre-push: backend typecheck failed — push aborted.
   Fix the type errors, or override once with: SKIP_TYPECHECK=1 git push
 EOF
     exit 1
   fi
-  echo "pre-push: typechecking web (bun run typecheck)…" >&2
-  if ! (cd "$ROOT/web" && bun run typecheck); then
+  echo "pre-push: typechecking web (pnpm run typecheck)…" >&2
+  if ! (cd "$ROOT/web" && pnpm run typecheck); then
     cat >&2 <<'EOF'
 ✗ pre-push: web typecheck failed — push aborted.
   Fix the type errors, or override once with: SKIP_TYPECHECK=1 git push
@@ -42,8 +42,8 @@ if [ "${SKIP_TESTS:-}" = "1" ]; then
   exit 0
 fi
 
-echo "pre-push: running backend test suite (bun test ./bridge)…" >&2
-if ! (cd "$ROOT" && bun test ./bridge); then
+echo "pre-push: running backend test suite (vitest)…" >&2
+if ! (cd "$ROOT" && pnpm exec vitest run); then
   cat >&2 <<'EOF'
 ✗ pre-push: backend tests failed — push aborted.
   Fix the failing tests, or override once with: SKIP_TESTS=1 git push
@@ -61,7 +61,7 @@ EOF
 fi
 
 echo "pre-push: running web test suite (vitest)…" >&2
-if ! (cd "$ROOT/web" && bun run test); then
+if ! (cd "$ROOT/web" && pnpm run test); then
   cat >&2 <<'EOF'
 ✗ pre-push: web tests failed — push aborted.
   Fix the failing tests, or override once with: SKIP_TESTS=1 git push

@@ -5,7 +5,7 @@
 //
 // Needs the same env the bridge runs with (GINGER_VAPID_*). Run it via
 //   bash scripts/ginger-ctl.sh push-test ["title"] ["body"] ["paneId"]
-// which sources the plugin .env first. (Direct `bun run scripts/push-test.ts` works too if those
+// which sources the plugin .env first. (Direct `pnpm exec tsx scripts/push-test.ts` works too if those
 // vars are already exported.)
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";

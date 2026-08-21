@@ -3,7 +3,7 @@
 #
 # The plugin's version lives in three files that MUST agree, plus a matching CHANGELOG entry:
 #   - herdr-plugin.toml   (canonical — this is what Herdr reads)
-#   - package.json        (bridge / Bun server)
+#   - package.json        (bridge / Node server)
 #   - web/package.json    (PWA frontend)
 #   - CHANGELOG.md        (newest "## [x.y.z]" heading)
 #

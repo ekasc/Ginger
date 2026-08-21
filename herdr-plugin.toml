@@ -12,8 +12,8 @@ platforms = ["linux", "macos"]
 # Build the web UI at install time. Herdr runs [[build]] steps ONLY on `herdr plugin install`
 # (GitHub) — NOT on `herdr plugin link` (local dev), which instead builds lazily on first `start`
 # (ginger-ctl.sh's ensure_build). Delegating to `ginger-ctl.sh build` keeps a single build
-# definition (version gate → cd web && bun install && bun run build) shared with the `update` action.
-# Still needs Bun on PATH — building the frontend is the one unavoidable Bun step.
+# definition (version gate → pnpm install + typechecks + vite build) shared with the `update` action.
+# Still needs Node + pnpm on PATH — building the frontend is unavoidable.
 [[build]]
 command = ["bash", "scripts/ginger-ctl.sh", "build"]
 platforms = ["linux", "macos"]
