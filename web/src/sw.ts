@@ -42,7 +42,7 @@ registerRoute(
 // The cost, stated plainly: a device that installs the PWA and goes offline without ever painting a
 // Nerd Font glyph shows tofu until it is online once. Precaching would fix that by charging EVERY
 // install ~1.1 MB, including the installs that never need a glyph — the wrong way round.
-const FONT_CACHE = "collie-fonts";
+const FONT_CACHE = "ginger-fonts";
 
 // WHAT MAY BE STORED. This cache is permanent, so a wrong entry is permanent too — the same shape as
 // the 401ing proxy that once froze an installed SW, one layer down. A fronting proxy with an expired
@@ -115,7 +115,7 @@ async function handlePush(event: PushEvent): Promise<void> {
   }
 
   const decision = decidePush(payload, await anyVisibleClient());
-  if (decision.kind === "suppress") return; // a visible Collie tab already surfaces it in-app
+  if (decision.kind === "suppress") return; // a visible Ginger tab already surfaces it in-app
   if (decision.kind === "clear") {
     // Retraction: close the slot and show nothing. Chrome's silent-push budget tolerates this.
     const stale = await self.registration.getNotifications({ tag: decision.tag });
@@ -169,7 +169,7 @@ async function openPane(paneId: string | undefined, session?: string): Promise<v
   await openPath(`${base}${sessionSearchParam(session)}`);
 }
 
-// Focus an existing Collie tab (navigating it to `path`) or open a new one. `path` is origin-relative.
+// Focus an existing Ginger tab (navigating it to `path`) or open a new one. `path` is origin-relative.
 async function openPath(path: string): Promise<void> {
   const url = new URL(path, self.location.origin).href;
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

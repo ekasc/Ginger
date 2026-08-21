@@ -67,7 +67,7 @@ const audit = new AuditLog(fileAuditAppender(join(cfg.stateDir, "audit.log")), {
 // The running plugin version, captured NOW at module load — never re-read from disk later, or a
 // post-pull package.json would mask the very update we detect (same class of bug as the buildId gap).
 // The bridge-source stamp is snapshotted here too, so a rebuilt-but-not-restarted process reads stale.
-const bridgeDir = import.meta.dir;
+const bridgeDir = import.meta.dirname;
 const rootDir = join(bridgeDir, "..");
 const currentVersion = (
   JSON.parse(readFileSync(join(rootDir, "package.json"), "utf8")) as { version: string }
@@ -76,9 +76,9 @@ const currentVersion = (
 const updateStore = new UpdateStateStore(cfg);
 await updateStore.load();
 
-// The repo the release check + release links point at. Defaults to Collie's own; overridable for a
-// fork (or a synthetic test target) via COLLIE_UPDATE_REPO.
-const updateRepo = process.env.COLLIE_UPDATE_REPO?.trim() || "AltanS/collie";
+// The repo the release check + release links point at. Defaults to Ginger's own (a fork of
+// AltanS/collie); overridable for another target via GINGER_UPDATE_REPO.
+const updateRepo = process.env.GINGER_UPDATE_REPO?.trim() || "ekasc/Ginger";
 const updateMonitor = new UpdateMonitor({
   repo: updateRepo,
   current: currentVersion,
@@ -92,10 +92,10 @@ const updateMonitor = new UpdateMonitor({
   notify: (latest) =>
     void push.send({
       type: "update",
-      tag: "collie:update",
+      tag: "ginger:update",
       // No command in the body — the tap opens Settings (target below), and the update banner / linked
       // release page carry the location-independent Herdr actions. Keeps this off the cwd-dependent path.
-      title: "Collie update available",
+      title: "Ginger update available",
       body: `Version ${latest} is available`,
       target: "settings",
     }),
@@ -136,8 +136,8 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
 
   // Background notifications on lifecycle transitions (foreground toasts are computed client-side by
   // diffing snapshots). Each session gets its own coordinator + notification slot: the primary keeps
-  // the bare `collie:herd` tag (so pre-feature notifications don't orphan) and omits the session name
-  // from the payload; every other session tags `collie:herd:<name>` and carries the name for deep-links.
+  // the bare `ginger:herd` tag (so pre-feature notifications don't orphan) and omits the session name
+  // from the payload; every other session tags `ginger:herd:<name>` and carries the name for deep-links.
   const clock: NotifyClock<ReturnType<typeof setTimeout>> = {
     schedule: (fn, ms) => setTimeout(fn, ms),
     cancel: (h) => clearTimeout(h),

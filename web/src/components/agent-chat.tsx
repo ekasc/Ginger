@@ -66,7 +66,7 @@ interface AgentChatProps {
   revision?: number;
   /** Per-device auth from the snapshot; an unauthorised device drops the composer to read-only. */
   device?: DeviceAuth;
-  // Global connection state — fed straight to the shared AppHeader, which drives the header Collie
+  // Global connection state — fed straight to the shared AppHeader, which drives the header Ginger
   // mark (gallop/rest, identically to the dashboard), and lets us dim the stale StatusBadge while not
   // live. Defaults describe a healthy link so tests that don't care render "live".
   bridge?: BridgeStatus | undefined;
@@ -110,7 +110,7 @@ export function AgentChat({
   const revalidator = useRevalidator();
   const navigate = useNavigate();
   // Poll-truth "is the data on screen not live". The header (AppHeader) reads the same inputs to drive
-  // the Collie mark + pill; here we use it to dim the StatusBadge, so the badge stops presenting the
+  // the Ginger mark + pill; here we use it to dim the StatusBadge, so the badge stops presenting the
   // last snapshot's status as current while we're reconnecting/lost, and restores instantly on recovery.
   const connecting = isConnecting({ bridge, error, stalled });
   const { newTab } = useSpaceActions();
@@ -541,7 +541,7 @@ export function AgentChat({
   //    someone expects who is trying to interact with a LINE rather than reply to it, and they read
   //    it as the tap being absorbed. Off, the mirror keeps its buttons and its links; it just stops
   //    volunteering the keyboard. (What it still cannot offer is a tappable agent-printed hyperlink:
-  //    herdr's `pane.read` strips OSC 8, so the link target never reaches Collie at all.)
+  //    herdr's `pane.read` strips OSC 8, so the link target never reaches Ginger at all.)
   //  - the tap landed on an interactive control INSIDE the mirror — a native prompt/wizard/preview
   //    button, the Load-older button, or the note editor's own textarea. Their click bubbles up to
   //    this handler, and focusing the composer here would pop the soft keyboard on every option tap
@@ -561,7 +561,7 @@ export function AgentChat({
 
   return (
     <div className="flex min-h-0 w-full min-w-0 max-w-[100dvw] flex-1 flex-col overflow-x-hidden">
-      {/* Header — the SAME AppHeader shell the dashboard and space mount, so the Collie mark is
+      {/* Header — the SAME AppHeader shell the dashboard and space mount, so the Ginger mark is
           identical on every screen (no hand-rolled bar to drift). The pane's own bits ride in via
           slots: the `space › tab` breadcrumb as the center, the agent StatusBadge as the right-cluster
           lead, and the find bar as the full-row takeover while searching. */}
@@ -647,8 +647,8 @@ export function AgentChat({
                 <TerminalSquare className="size-3 text-muted-foreground" />
               </div>
             ) : (
-              // Deliberately smaller than the size-8 Collie mark beside it — the agent logo is the
-              // pane's subject, not a second brand competing with Collie's for the header.
+              // Deliberately smaller than the size-8 Ginger mark beside it — the agent logo is the
+              // pane's subject, not a second brand competing with Ginger's for the header.
               <AgentIcon agent={agent.agent} className="size-6" />
             )}
             <div className="min-w-0 flex-1">
@@ -802,24 +802,22 @@ export function AgentChat({
         {/* Bottom region: the pane-switch handle + composer. The status line USED to float here as an
             overlay just above the composer, but it covered the terminal tail (the prompt/cursor and
             up-levelled prompt buttons) — it now lives as a slim row just below the header. */}
-        <div className="relative">
+        <div className="shrink-0 bg-muted">
 
-          {/* Swipe-up / tap handle for the quick pane switcher — the sheet that switches AND closes
-              panes (each row has a ✕). A tall, full-width hit area so the swipe is easy to land (and a
-              tap always works). Shown whenever a pane is open — even the last one, so it stays
-              closable now that the nav drawer is gone. `touch-none` so the gesture is ours, not a
-              browser scroll. */}
-          {agents.length + shellPanes.length > 0 && (
-            <button
-              type="button"
-              aria-label="Switch pane"
-              {...swipe}
-              onClick={() => setDrawer("switcher")}
-              className="flex w-full touch-none items-center justify-center py-3.5 transition-colors active:bg-muted/50"
-            >
-              <span className="h-1.5 w-12 rounded-full bg-muted-foreground/50" />
-            </button>
-          )}
+          {/* Swipe handle — reserved 32px so footer height is stable on first paint (no jump when agents load) */}
+          <div className="flex h-[32px] shrink-0 items-center justify-center">
+            {agents.length + shellPanes.length > 0 ? (
+              <button
+                type="button"
+                aria-label="Switch pane"
+                {...swipe}
+                onClick={() => setDrawer("switcher")}
+                className="flex h-full w-full touch-none items-center justify-center transition-colors active:bg-muted/50"
+              >
+                <span className="h-1.5 w-12 rounded-full bg-muted-foreground/50" />
+              </button>
+            ) : null}
+          </div>
 
           {/* The agent's statusline, re-surfaced as app chrome (its branch/model/ctx/permission mode
               would otherwise vanish with the stripped input box). Sits directly above the composer,
@@ -833,34 +831,30 @@ export function AgentChat({
               user themselves configured in the TUI, so it reads as the same thing they know.
               Height is bounded upstream (MAX_STATUS_LINES caps the run stripChrome will claim), so
               there is no second cap here; the mirror is a flex child that shrinks, never pushed off. */}
-          {statusLines.length > 0 && (
-            <div
-              className={cn(
-                "border-t border-border/40 px-3 py-1 font-mono text-[11px] leading-tight",
-                // The strip carries the agent's OWN terminal colour, so it renders in the mirror's
-                // dark space and inverts in light with it (ADR 0002) — a bright statusline colour is
-                // chosen against a near-black background and is illegible re-themed onto app chrome.
-                // It also makes the strip read as the bottom of the pane it was cut from, which is
-                // where the TUI drew it.
-                MIRROR_SPACE,
-                MIRROR_INVERT,
-              )}
-            >
-              {statusLines.map((row, i) => (
-                // Index key: these rows are a positional snapshot of the pane tail, re-derived on
-                // every poll — there is no identity to preserve across renders.
+          <div
+            className={cn(
+              "min-h-[20px] border-t border-border/40 px-3 py-1 font-mono text-[11px] leading-tight",
+              statusLines.length === 0 && "border-transparent",
+              MIRROR_SPACE,
+              MIRROR_INVERT,
+            )}
+          >
+            {statusLines.length > 0 ? (
+              statusLines.map((row, i) => (
                 <div key={i} className="truncate">
                   {row.segments.map((s, si) => (
-                    // Text nodes only — colour and weight come from the ANSI parse, never markup.
-                    // Same XSS boundary as the mirror.
                     <span key={si} style={styleFor(s)}>
                       {s.text}
                     </span>
                   ))}
                 </div>
-              ))}
-            </div>
-          )}
+              ))
+            ) : (
+              <div aria-hidden className="truncate opacity-0">
+                placeholder
+              </div>
+            )}
+          </div>
 
           <Composer
             ref={composerRef}

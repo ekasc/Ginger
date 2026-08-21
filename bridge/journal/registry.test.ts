@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 import { adapterFor, buildJournalRegistry, journalAgents } from "./registry.ts";
 

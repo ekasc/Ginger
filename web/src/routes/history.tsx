@@ -29,7 +29,7 @@ import type { TranscriptEntry } from "@/lib/types";
 
 /** Why the strip is empty, in the user's terms. Each is an ordinary state, not an error. */
 const UNAVAILABLE_COPY: Record<NonNullable<HistoryData["unavailable"]>, string> = {
-  disabled: "Transcript history is switched off on this bridge (COLLIE_TRANSCRIPT).",
+  disabled: "Transcript history is switched off on this bridge (GINGER_TRANSCRIPT).",
   "no-session": "This pane has no agent session, so there's no transcript to read.",
   "no-log": "No transcript file was found for this pane's session yet.",
   error: "Couldn't read the transcript. Pull back and try again.",
@@ -222,7 +222,7 @@ export function HistoryRoute() {
             )}
           </>
         }
-        // Explicit exit from reading mode. The Collie mark also returns to the pane, but this is a
+        // Explicit exit from reading mode. The Ginger mark also returns to the pane, but this is a
         // full-screen reading view you deliberately entered — it should be as obvious to leave as it
         // was to open, without relying on the phone's back gesture.
         rightTrail={

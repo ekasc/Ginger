@@ -225,7 +225,7 @@ describe("sendGuardedReply", () => {
   // refused at, because at a password prompt "a menu or dialog is probably up" sends the operator
   // looking for a dialog to answer and waiting for an echo that is never coming.
   it("#103: names the password prompt it refused at, and still types nothing", async () => {
-    const calls = harness(() => "$ sudo systemctl restart collie\n[sudo] password for altan:");
+    const calls = harness(() => "$ sudo systemctl restart ginger\n[sudo] password for altan:");
 
     const out = await sendGuardedReply({
       paneId: "w1:p1",

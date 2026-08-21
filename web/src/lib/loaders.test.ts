@@ -234,9 +234,9 @@ describe("loaders — session scoping", () => {
       }),
     );
     const { rootLoader } = await import("./loaders");
-    const data = await rootLoader({ request: new Request("http://localhost/?s=collie-demo") });
-    expect(captured).toBe("collie-demo");
-    expect(data.session).toBe("collie-demo");
+    const data = await rootLoader({ request: new Request("http://localhost/?s=ginger-demo") });
+    expect(captured).toBe("ginger-demo");
+    expect(data.session).toBe("ginger-demo");
     expect(data.sessions).toHaveLength(2);
   });
 
@@ -265,10 +265,10 @@ describe("loaders — session scoping", () => {
     const { paneLoader } = await import("./loaders");
     const data = await paneLoader({
       params: { paneId: "w1:p1" },
-      request: new Request("http://localhost/?s=collie-demo"),
+      request: new Request("http://localhost/?s=ginger-demo"),
     });
-    expect(captured).toBe("collie-demo");
-    expect(data.session).toBe("collie-demo");
+    expect(captured).toBe("ginger-demo");
+    expect(data.session).toBe("ginger-demo");
   });
 
   it("keeps a per-session stale cache — a failed refresh in one session shows no other's herd", async () => {
@@ -276,18 +276,18 @@ describe("loaders — session scoping", () => {
     await rootLoader({ request: new Request("http://localhost/") }); // prime the primary session
 
     failSnapshot(); // now every snapshot 500s
-    const stale = await rootLoader({ request: new Request("http://localhost/?s=collie-demo") });
+    const stale = await rootLoader({ request: new Request("http://localhost/?s=ginger-demo") });
 
     expect(stale.error).toBe(true);
-    expect(stale.session).toBe("collie-demo");
+    expect(stale.session).toBe("ginger-demo");
     expect(stale.agents).toEqual([]); // NOT the primary session's cached herd
     expect(stale.bridge).toBeUndefined();
   });
 
   it("tracks requested scrollback per (session, pane) so ids can't collide across sessions", async () => {
     const { getRequestedLines, growRequestedLines } = await import("./loaders");
-    growRequestedLines("w1:p1", "collie-demo");
-    expect(getRequestedLines("w1:p1", "collie-demo")).toBe(1000);
+    growRequestedLines("w1:p1", "ginger-demo");
+    expect(getRequestedLines("w1:p1", "ginger-demo")).toBe(1000);
     expect(getRequestedLines("w1:p1")).toBe(600); // the primary session's same id is untouched
   });
 });
@@ -555,13 +555,13 @@ describe("historyLoader", () => {
 
 // ── Surviving a cold boot with no network (lib/last-seen.ts) ──────────────────
 //
-// The case: a phone leaves Collie for the Tailscale app, the browser DISCARDS the hidden page, and
+// The case: a phone leaves Ginger for the Tailscale app, the browser DISCARDS the hidden page, and
 // the operator comes back before the tunnel is up. The module caches above are gone with the process,
 // so everything here re-imports the loaders (a fresh page) and asserts against what a fresh page can
 // still read: the write-through cache in sessionStorage.
 describe("cold boot with no network", () => {
-  const PANE_KEY = "collie:last-pane: w1:p1";
-  const SNAPSHOT_KEY = "collie:last-snapshot:";
+  const PANE_KEY = "ginger:last-pane: w1:p1";
+  const SNAPSHOT_KEY = "ginger:last-snapshot:";
 
   it("writes the snapshot through on a successful fetch", async () => {
     const { rootLoader } = await import("./loaders");
@@ -624,7 +624,7 @@ describe("cold boot with no network", () => {
     vi.resetModules();
     failSnapshot();
     const { rootLoader } = await import("./loaders");
-    const data = await rootLoader({ request: new Request("http://localhost/?s=collie-demo") });
+    const data = await rootLoader({ request: new Request("http://localhost/?s=ginger-demo") });
     expect(data.agents).toEqual([]);
     expect(data.lastSeenAt).toBeUndefined();
   });
@@ -641,7 +641,7 @@ describe("cold boot with no network", () => {
     boom.mockRestore();
   });
 
-  // ADR 0017: recognising a password prompt changes what Collie says — and this, the one other thing
+  // ADR 0017: recognising a password prompt changes what Ginger says — and this, the one other thing
   // it changes. The pane the operator is answering `sudo` in is not left in the browser's store.
   describe("a pane at a password prompt (ADR 0017)", () => {
     const sudoPane = () =>

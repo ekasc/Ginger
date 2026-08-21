@@ -46,7 +46,7 @@ function envList(name: string): string[] {
 /**
  * A journal root setting: a list of directories, or `fallback` when unset.
  *
- * Comma-separated, like every other list Collie reads ({@link envList}) — deliberately NOT `PATH`'s
+ * Comma-separated, like every other list Ginger reads ({@link envList}) — deliberately NOT `PATH`'s
  * separator, which is `:` on Unix and `;` on Windows and would make the same setting mean different
  * things on the two platforms this bridge supports. One path stays one path, so an existing value
  * parses to exactly what it always meant.
@@ -92,7 +92,7 @@ export interface Config {
    * Which dialer opens that socket. `auto` (the default) is correct everywhere: `node:net` on
    * Windows, where herdr's socket is a named pipe, and Bun's native transport elsewhere. Forcing
    * `net` on Linux/macOS exercises the Windows dial path against the real socket — the only way to
-   * run that code without a Windows box. Set via `COLLIE_HERDR_DIAL`.
+   * run that code without a Windows box. Set via `GINGER_HERDR_DIAL`.
    *
    * Optional so it stays out of unrelated test fixtures: `loadConfig` always resolves it, and an
    * absent value means the same thing as `auto` at the one place it's consumed.
@@ -182,8 +182,8 @@ export interface Config {
    * in to strict Host validation: any request whose `Host` header isn't a loopback form, one of
    * these, or a host parsed from {@link allowedOrigins} is rejected before the Origin check. This
    * closes the DNS-rebinding hole (Host==Origin==evil.com would otherwise pass), which matters most
-   * under `COLLIE_SERVE_MODE=http` (no TLS). Empty = validation off (legacy behaviour) — set this
-   * to your MagicDNS name (`collie.<tailnet>.ts.net`), especially in http serve mode.
+   * under `GINGER_SERVE_MODE=http` (no TLS). Empty = validation off (legacy behaviour) — set this
+   * to your MagicDNS name (`ginger.<tailnet>.ts.net`), especially in http serve mode.
    */
   publicHosts: string[];
   /** Web Push (VAPID). All three required to enable push; otherwise push is disabled. */
@@ -201,7 +201,7 @@ export interface Config {
    */
   multiSession: boolean;
   /**
-   * Whether `tailscale serve` is bypassed (COLLIE_SKIP_SERVE=1) because an operator-run reverse
+   * Whether `tailscale serve` is bypassed (GINGER_SKIP_SERVE=1) because an operator-run reverse
    * proxy (Caddy/Nginx) fronts the loopback bridge instead. The bridge itself handles every request
    * identically either way — this flag only informs the startup warnings: without `tailscale serve`
    * in front, the `Tailscale-User-Login` header is never injected, so {@link trustedUser} is inert
@@ -230,65 +230,65 @@ export function defaultSocketPath(
 export function loadConfig(): Config {
   const stateDir =
     process.env.HERDR_PLUGIN_STATE_DIR ??
-    process.env.COLLIE_STATE_DIR ??
-    join(homedir(), ".local", "state", "collie");
+    process.env.GINGER_STATE_DIR ??
+    join(homedir(), ".local", "state", "ginger");
 
-  const submitKeys = envList("COLLIE_SUBMIT_KEYS");
+  const submitKeys = envList("GINGER_SUBMIT_KEYS");
 
   // The operator's config dir — where their `.env` lives, and now their `commands.toml` beside it.
-  // Resolved exactly the way scripts/collie-ctl.sh resolves it MINUS the `herdr` shell-out: the
+  // Resolved exactly the way scripts/ginger-ctl.sh resolves it MINUS the `herdr` shell-out: the
   // launcher passes HERDR_PLUGIN_CONFIG_DIR into the unit (and the launchd plist) precisely so this
   // process never has to ask the CLI, and the two entry points must not disagree about which dir
-  // that is. ~/.config/collie is the same last-resort default the shim ends on.
-  const configDir = process.env.HERDR_PLUGIN_CONFIG_DIR ?? join(homedir(), ".config", "collie");
+  // that is. ~/.config/ginger is the same last-resort default the shim ends on.
+  const configDir = process.env.HERDR_PLUGIN_CONFIG_DIR ?? join(homedir(), ".config", "ginger");
 
   return {
     socketPath: process.env.HERDR_SOCKET_PATH ?? defaultSocketPath(),
-    dialMode: envEnum("COLLIE_HERDR_DIAL", ["auto", "net", "bun"] as const, "auto"),
-    port: envInt("COLLIE_PORT", 8787, { min: 1, max: 65535 }),
-    host: process.env.COLLIE_HOST ?? "127.0.0.1",
-    pollMs: envInt("COLLIE_POLL_MS", 1500, { min: 250 }),
-    pollIdleMs: envInt("COLLIE_POLL_IDLE_MS", 12_000, { min: 1000 }),
-    notifyDelayMs: envInt("COLLIE_NOTIFY_DELAY_MS", 30_000, { min: 0 }),
-    readLines: envInt("COLLIE_READ_LINES", 200, { min: 1 }),
-    transcript: envBool("COLLIE_TRANSCRIPT", true),
+    dialMode: envEnum("GINGER_HERDR_DIAL", ["auto", "net", "bun"] as const, "auto"),
+    port: envInt("GINGER_PORT", 8787, { min: 1, max: 65535 }),
+    host: process.env.GINGER_HOST ?? "127.0.0.1",
+    pollMs: envInt("GINGER_POLL_MS", 1500, { min: 250 }),
+    pollIdleMs: envInt("GINGER_POLL_IDLE_MS", 12_000, { min: 1000 }),
+    notifyDelayMs: envInt("GINGER_NOTIFY_DELAY_MS", 30_000, { min: 0 }),
+    readLines: envInt("GINGER_READ_LINES", 200, { min: 1 }),
+    transcript: envBool("GINGER_TRANSCRIPT", true),
     journalRoots: {
-      // COLLIE_TRANSCRIPT_ROOT predates the per-harness split and meant Claude's root, so it keeps
+      // GINGER_TRANSCRIPT_ROOT predates the per-harness split and meant Claude's root, so it keeps
       // meaning exactly that — an existing deployment's env keeps working untouched. It takes SEVERAL
       // roots (comma-separated) because `CLAUDE_CONFIG_DIR` gives each Claude profile its own
       // projects tree, and a herd routinely mixes them (issue #92); one value is still one root.
-      claude: envRoots("COLLIE_TRANSCRIPT_ROOT", join(homedir(), ".claude", "projects")),
+      claude: envRoots("GINGER_TRANSCRIPT_ROOT", join(homedir(), ".claude", "projects")),
       // Each harness's own home var is honoured first, so relocating the agent relocates its journal
-      // without a second Collie setting to keep in sync. The Collie override takes a list too — the
+      // without a second Ginger setting to keep in sync. The Ginger override takes a list too — the
       // multi-home case isn't Claude's alone, and one setting shouldn't behave differently per agent.
       codex: envRoots(
-        "COLLIE_CODEX_ROOT",
+        "GINGER_CODEX_ROOT",
         join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions"),
       ),
       pi: envRoots(
-        "COLLIE_PI_ROOT",
+        "GINGER_PI_ROOT",
         join(process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent"), "sessions"),
       ),
       // OpenCode keeps one SQLite database at the top of its XDG data dir, not per-session files.
       opencode: envRoots(
-        "COLLIE_OPENCODE_ROOT",
+        "GINGER_OPENCODE_ROOT",
         join(process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share"), "opencode"),
       ),
     },
     submitKeys: submitKeys.length ? submitKeys : ["Enter"],
     commandsFile: join(configDir, "commands.toml"),
     keysFile: join(configDir, "keys.toml"),
-    trustedUser: process.env.COLLIE_TRUSTED_USER ?? "",
-    auditContent: envEnum("COLLIE_AUDIT_CONTENT", ["preview", "none"] as const, "preview"),
-    deviceHeader: (process.env.COLLIE_DEVICE_HEADER ?? "").trim(),
-    deviceAllowlist: envList("COLLIE_DEVICE_ALLOWLIST"),
-    allowedOrigins: envList("COLLIE_ALLOWED_ORIGINS"),
-    publicHosts: envList("COLLIE_PUBLIC_HOSTS"),
-    vapidPublic: process.env.COLLIE_VAPID_PUBLIC ?? "",
-    vapidPrivate: process.env.COLLIE_VAPID_PRIVATE ?? "",
-    vapidSubject: process.env.COLLIE_VAPID_SUBJECT ?? "mailto:admin@example.com",
+    trustedUser: process.env.GINGER_TRUSTED_USER ?? "",
+    auditContent: envEnum("GINGER_AUDIT_CONTENT", ["preview", "none"] as const, "preview"),
+    deviceHeader: (process.env.GINGER_DEVICE_HEADER ?? "").trim(),
+    deviceAllowlist: envList("GINGER_DEVICE_ALLOWLIST"),
+    allowedOrigins: envList("GINGER_ALLOWED_ORIGINS"),
+    publicHosts: envList("GINGER_PUBLIC_HOSTS"),
+    vapidPublic: process.env.GINGER_VAPID_PUBLIC ?? "",
+    vapidPrivate: process.env.GINGER_VAPID_PRIVATE ?? "",
+    vapidSubject: process.env.GINGER_VAPID_SUBJECT ?? "mailto:admin@example.com",
     stateDir,
-    multiSession: envBool("COLLIE_MULTI_SESSION", true),
-    skipServe: envBool("COLLIE_SKIP_SERVE", false),
+    multiSession: envBool("GINGER_MULTI_SESSION", true),
+    skipServe: envBool("GINGER_SKIP_SERVE", false),
   };
 }

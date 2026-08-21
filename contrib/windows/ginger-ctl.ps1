@@ -13,10 +13,10 @@ $ErrorActionPreference = "Stop"
 
 # Community-maintained. This script lives in contrib/windows/, two levels below the plugin root.
 $script:PluginRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\.."))
-$script:PluginId = "herdr.collie"
-$script:TaskName = if ($env:COLLIE_TASK_NAME) { $env:COLLIE_TASK_NAME } else { "herdr.collie" }
+$script:PluginId = "herdr.ginger"
+$script:TaskName = if ($env:GINGER_TASK_NAME) { $env:GINGER_TASK_NAME } else { "herdr.ginger" }
 
-function Resolve-CollieConfigDir {
+function Resolve-GingerConfigDir {
   if ($env:HERDR_PLUGIN_CONFIG_DIR) {
     return $env:HERDR_PLUGIN_CONFIG_DIR
   }
@@ -35,15 +35,15 @@ function Resolve-CollieConfigDir {
   return Join-Path $roaming "herdr\plugins\config\$($script:PluginId)"
 }
 
-$script:ConfigDir = if ($TaskConfigDir) { $TaskConfigDir } else { Resolve-CollieConfigDir }
+$script:ConfigDir = if ($TaskConfigDir) { $TaskConfigDir } else { Resolve-GingerConfigDir }
 $script:EnvFile = Join-Path $script:ConfigDir ".env"
-$script:LogFile = Join-Path $script:ConfigDir "collie.log"
-$script:ErrorLogFile = Join-Path $script:ConfigDir "collie-error.log"
-$script:PreviousLogFile = Join-Path $script:ConfigDir "collie-previous.log"
-$script:PreviousErrorLogFile = Join-Path $script:ConfigDir "collie-error-previous.log"
-$script:PidFile = Join-Path $script:ConfigDir "collie-processes"
+$script:LogFile = Join-Path $script:ConfigDir "ginger.log"
+$script:ErrorLogFile = Join-Path $script:ConfigDir "ginger-error.log"
+$script:PreviousLogFile = Join-Path $script:ConfigDir "ginger-previous.log"
+$script:PreviousErrorLogFile = Join-Path $script:ConfigDir "ginger-error-previous.log"
+$script:PidFile = Join-Path $script:ConfigDir "ginger-processes"
 
-function Import-CollieEnv([string]$Path) {
+function Import-GingerEnv([string]$Path) {
   if (-not (Test-Path -LiteralPath $Path)) { return }
 
   foreach ($line in Get-Content -LiteralPath $Path) {
@@ -62,14 +62,14 @@ function Import-CollieEnv([string]$Path) {
   }
 }
 
-Import-CollieEnv $script:EnvFile
+Import-GingerEnv $script:EnvFile
 
-function Get-ColliePort {
+function Get-GingerPort {
   $port = 8787
-  if ($env:COLLIE_PORT) {
+  if ($env:GINGER_PORT) {
     $parsed = 0
-    if (-not [int]::TryParse($env:COLLIE_PORT, [ref]$parsed) -or $parsed -lt 1 -or $parsed -gt 65535) {
-      Write-Warning "COLLIE_PORT=$($env:COLLIE_PORT) is invalid - using 8787"
+    if (-not [int]::TryParse($env:GINGER_PORT, [ref]$parsed) -or $parsed -lt 1 -or $parsed -gt 65535) {
+      Write-Warning "GINGER_PORT=$($env:GINGER_PORT) is invalid - using 8787"
     } else {
       $port = $parsed
     }
@@ -77,9 +77,9 @@ function Get-ColliePort {
   return $port
 }
 
-$script:Port = Get-ColliePort
-$script:ServeMode = if ($env:COLLIE_SERVE_MODE -eq "http") { "http" } else { "https" }
-$script:SkipServe = $env:COLLIE_SKIP_SERVE -eq "1"
+$script:Port = Get-GingerPort
+$script:ServeMode = if ($env:GINGER_SERVE_MODE -eq "http") { "http" } else { "https" }
+$script:SkipServe = $env:GINGER_SKIP_SERVE -eq "1"
 $script:RoamingDir = if ($env:APPDATA) { $env:APPDATA } else { Join-Path $env:USERPROFILE "AppData\Roaming" }
 $script:SocketPath = if ($TaskSocketPath) {
   $TaskSocketPath
@@ -126,9 +126,9 @@ function Assert-LastExit([string]$What) {
   if ($LASTEXITCODE -ne 0) { throw "$What failed with exit code $LASTEXITCODE" }
 }
 
-function Write-CollieActionLauncher {
+function Write-GingerActionLauncher {
   $launcherDir = Join-Path $script:PluginRoot "build"
-  $launcher = Join-Path $launcherDir "collie-action-v1.exe"
+  $launcher = Join-Path $launcherDir "ginger-action-v1.exe"
   if (Test-Path -LiteralPath $launcher) {
     $stream = [IO.File]::OpenRead($launcher)
     try { $isExecutable = $stream.ReadByte() -eq 77 -and $stream.ReadByte() -eq 90 } finally { $stream.Dispose() }
@@ -138,10 +138,10 @@ function Write-CollieActionLauncher {
     return
   }
   New-Item -ItemType Directory -Force -Path $launcherDir | Out-Null
-  Add-Type -Path (Join-Path $PSScriptRoot "collie-action.cs") -OutputAssembly $launcher -OutputType ConsoleApplication
+  Add-Type -Path (Join-Path $PSScriptRoot "ginger-action.cs") -OutputAssembly $launcher -OutputType ConsoleApplication
 }
 
-function Install-CollieWebDist([string]$WebRoot) {
+function Install-GingerWebDist([string]$WebRoot) {
   $staging = Join-Path $WebRoot "dist-staging"
   $dist = Join-Path $WebRoot "dist"
   $backup = Join-Path $WebRoot "dist-backup"
@@ -165,7 +165,7 @@ function Install-CollieWebDist([string]$WebRoot) {
   Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-function Invoke-CollieApplicationBuild([string]$Bun) {
+function Invoke-GingerApplicationBuild([string]$Bun) {
   New-Item -ItemType Directory -Force -Path $script:ConfigDir | Out-Null
   # No version gate here: scripts/check-version.sh is a maintainer release gate and needs bash.
   # Operators never need it; run it from WSL or Git Bash if you are cutting a release.
@@ -188,19 +188,19 @@ function Invoke-CollieApplicationBuild([string]$Bun) {
     & $Bun run build -- --outDir dist-staging --emptyOutDir
     Assert-LastExit "web build"
   }
-  Install-CollieWebDist $webRoot
+  Install-GingerWebDist $webRoot
 }
 
-function Invoke-CollieBuild {
+function Invoke-GingerBuild {
   $bun = Resolve-Bun
-  Write-CollieActionLauncher
-  Invoke-CollieApplicationBuild $bun
+  Write-GingerActionLauncher
+  Invoke-GingerApplicationBuild $bun
 }
 
-function Ensure-CollieBuild {
+function Ensure-GingerBuild {
   if (Test-Path -LiteralPath (Join-Path $script:PluginRoot "web\dist\index.html")) { return }
   Write-Output "building web UI (first run)..."
-  Invoke-CollieApplicationBuild (Resolve-Bun)
+  Invoke-GingerApplicationBuild (Resolve-Bun)
 }
 
 function Test-Administrator {
@@ -208,24 +208,24 @@ function Test-Administrator {
   return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
-function Get-CollieTaskRunLevel {
-  $requested = if ($env:COLLIE_TASK_RUN_LEVEL) { $env:COLLIE_TASK_RUN_LEVEL.Trim() } else { "limited" }
+function Get-GingerTaskRunLevel {
+  $requested = if ($env:GINGER_TASK_RUN_LEVEL) { $env:GINGER_TASK_RUN_LEVEL.Trim() } else { "limited" }
   if ($requested -ieq "limited") { return "Limited" }
-  if ($requested -ine "highest") { throw "COLLIE_TASK_RUN_LEVEL must be 'limited' or 'highest'" }
-  if (-not (Test-Administrator)) { throw "COLLIE_TASK_RUN_LEVEL=highest requires Administrator PowerShell" }
+  if ($requested -ine "highest") { throw "GINGER_TASK_RUN_LEVEL must be 'limited' or 'highest'" }
+  if (-not (Test-Administrator)) { throw "GINGER_TASK_RUN_LEVEL=highest requires Administrator PowerShell" }
   return "Highest"
 }
 
-function Register-CollieTask {
+function Register-GingerTask {
   [void](Resolve-Bun)
   $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source
-  $ctl = Join-Path $PSScriptRoot "collie-ctl.ps1"
+  $ctl = Join-Path $PSScriptRoot "ginger-ctl.ps1"
   $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -TaskConfigDir "{1}" -TaskSocketPath "{2}" _exec-bridge' -f $ctl, $script:ConfigDir, $script:SocketPath
   $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 
   $action = New-ScheduledTaskAction -Execute $powershell -Argument $arguments -WorkingDirectory $script:PluginRoot
   $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity
-  $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel (Get-CollieTaskRunLevel)
+  $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel (Get-GingerTaskRunLevel)
   $settings = New-ScheduledTaskSettingsSet `
     -AllowStartIfOnBatteries `
     -DontStopIfGoingOnBatteries `
@@ -235,7 +235,7 @@ function Register-CollieTask {
     -RestartInterval (New-TimeSpan -Minutes 1) `
     -StartWhenAvailable
 
-  Register-ScheduledTask -TaskName $script:TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description "Collie mobile bridge for Herdr" -Force | Out-Null
+  Register-ScheduledTask -TaskName $script:TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description "Ginger mobile bridge for Herdr" -Force | Out-Null
   Enable-ScheduledTask -TaskName $script:TaskName | Out-Null
 }
 
@@ -268,7 +268,7 @@ function Test-HerdrReady([int]$Attempts = 1) {
   return $false
 }
 
-function Get-CollieVersion {
+function Get-GingerVersion {
   $buildInfo = Join-Path $script:PluginRoot "web\dist\build-info.json"
   if (Test-Path -LiteralPath $buildInfo) {
     $info = Get-Content -LiteralPath $buildInfo -Raw | ConvertFrom-Json
@@ -297,10 +297,10 @@ function Get-TailscaleDnsName {
   }
 }
 
-function Get-CollieUrl {
+function Get-GingerUrl {
   if ($script:SkipServe) {
-    if ($env:COLLIE_PUBLIC_URL) { return $env:COLLIE_PUBLIC_URL }
-    return "http://127.0.0.1:$($script:Port) (COLLIE_SKIP_SERVE=1; public URL unset)"
+    if ($env:GINGER_PUBLIC_URL) { return $env:GINGER_PUBLIC_URL }
+    return "http://127.0.0.1:$($script:Port) (GINGER_SKIP_SERVE=1; public URL unset)"
   }
   $dnsName = Get-TailscaleDnsName
   if (-not $dnsName) { return "http://127.0.0.1:$($script:Port) (Tailscale name unavailable)" }
@@ -308,9 +308,9 @@ function Get-CollieUrl {
   return "https://$dnsName"
 }
 
-function Show-CollieServeStatus {
+function Show-GingerServeStatus {
   if ($script:SkipServe) {
-    Write-Output "  serve config: skipped (COLLIE_SKIP_SERVE=1)"
+    Write-Output "  serve config: skipped (GINGER_SKIP_SERVE=1)"
     return
   }
 
@@ -328,46 +328,46 @@ function Show-CollieServeStatus {
   }
 }
 
-function Show-CollieStatus {
+function Show-GingerStatus {
   $task = Get-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue
   $service = if ($task) { "Task Scheduler ($($script:TaskName)) - $($task.State)" } else { "not supervised" }
   Write-Output ""
   if (Test-HerdrReady) {
-    Write-Output "  OK Collie is running - v$(Get-CollieVersion)"
+    Write-Output "  OK Ginger is running - v$(Get-GingerVersion)"
   } elseif (Test-BridgeReady 1) {
-    Write-Output "  WARN Collie is running but cannot reach Herdr - check logs"
+    Write-Output "  WARN Ginger is running but cannot reach Herdr - check logs"
   } else {
-    Write-Output "  WARN Collie is not answering on :$($script:Port) - check logs"
+    Write-Output "  WARN Ginger is not answering on :$($script:Port) - check logs"
   }
   Write-Output "    service   $service"
   Write-Output "    local     http://127.0.0.1:$($script:Port)"
-  Write-Output "    remote    $(Get-CollieUrl)"
+  Write-Output "    remote    $(Get-GingerUrl)"
   Write-Output ""
-  Show-CollieServeStatus
+  Show-GingerServeStatus
 }
 
-function Start-Collie {
-  Ensure-CollieBuild
-  Register-CollieTask | Out-Null
+function Start-Ginger {
+  Ensure-GingerBuild
+  Register-GingerTask | Out-Null
   Start-ScheduledTask -TaskName $script:TaskName
   Write-Output "bridge started (Task Scheduler: $($script:TaskName))"
   if (-not (Test-HerdrReady 30)) {
-    Write-Warning "Collie cannot reach Herdr yet. Herdr may be temporarily unavailable or running as Administrator. The bridge remains supervised and will reconnect."
+    Write-Warning "Ginger cannot reach Herdr yet. Herdr may be temporarily unavailable or running as Administrator. The bridge remains supervised and will reconnect."
   }
-  Show-CollieStatus
+  Show-GingerStatus
 }
 
-function Stop-RecordedCollieProcesses {
+function Stop-RecordedGingerProcesses {
   if (-not (Test-Path -LiteralPath $script:PidFile)) { return }
   $record = (Get-Content -LiteralPath $script:PidFile -Raw).Trim()
   $match = [regex]::Match($record, '^(\d+)\|(\d+)$')
-  if (-not $match.Success) { throw "invalid Collie process ownership state: $record" }
+  if (-not $match.Success) { throw "invalid Ginger process ownership state: $record" }
 
   $launcherId = [int]$match.Groups[1].Value
   $bridgeId = [int]$match.Groups[2].Value
   $launcher = Get-CimInstance Win32_Process -Filter "ProcessId = $launcherId" -ErrorAction SilentlyContinue
   if ($launcher) {
-    $controlScript = Join-Path $PSScriptRoot "collie-ctl.ps1"
+    $controlScript = Join-Path $PSScriptRoot "ginger-ctl.ps1"
     if ($launcher.CommandLine -and $launcher.CommandLine.Contains($controlScript) -and $launcher.CommandLine.Contains("_exec-bridge")) {
       & (Join-Path $env:SystemRoot "System32\taskkill.exe") /PID $launcherId /T /F | Out-Null
     }
@@ -385,18 +385,18 @@ function Stop-RecordedCollieProcesses {
   Remove-Item -LiteralPath $script:PidFile -ErrorAction SilentlyContinue
 }
 
-function Stop-Collie {
+function Stop-Ginger {
   $task = Get-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue
   if ($task) {
     Disable-ScheduledTask -TaskName $script:TaskName | Out-Null
   }
-  Stop-RecordedCollieProcesses
+  Stop-RecordedGingerProcesses
   if ($task) { Stop-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue }
   Write-Output "bridge stopped"
 }
 
-function Uninstall-Collie {
-  Stop-Collie
+function Uninstall-Ginger {
+  Stop-Ginger
   if (Get-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue) {
     Unregister-ScheduledTask -TaskName $script:TaskName -Confirm:$false
   }
@@ -405,7 +405,7 @@ function Uninstall-Collie {
   Write-Output "  kept: $($script:EnvFile) and the checkout"
 }
 
-function Test-CollieGitCommand([string[]]$GitArgs) {
+function Test-GingerGitCommand([string[]]$GitArgs) {
   $savedPreference = $ErrorActionPreference
   try {
     $ErrorActionPreference = "Continue"
@@ -416,23 +416,23 @@ function Test-CollieGitCommand([string[]]$GitArgs) {
   }
 }
 
-function Test-CollieManagedCheckout {
-  return -not (Test-CollieGitCommand @("symbolic-ref", "-q", "HEAD"))
+function Test-GingerManagedCheckout {
+  return -not (Test-GingerGitCommand @("symbolic-ref", "-q", "HEAD"))
 }
 
-function Update-CollieCheckout {
-  if (-not (Test-CollieGitCommand @("rev-parse", "--git-dir"))) {
+function Update-GingerCheckout {
+  if (-not (Test-GingerGitCommand @("rev-parse", "--git-dir"))) {
     throw "not a git checkout - refresh with: herdr plugin install AltanS/collie --yes"
   }
 
-  if (-not (Test-CollieManagedCheckout)) {
-    Write-Output "updating Collie (git pull --ff-only)..."
+  if (-not (Test-GingerManagedCheckout)) {
+    Write-Output "updating Ginger (git pull --ff-only)..."
     & git -C $script:PluginRoot pull --ff-only
     Assert-LastExit "git pull"
     return
   }
 
-  Write-Output "updating Collie (Herdr-managed checkout: fetch + detach onto origin HEAD)..."
+  Write-Output "updating Ginger (Herdr-managed checkout: fetch + detach onto origin HEAD)..."
   $shallow = (& git -C $script:PluginRoot rev-parse --is-shallow-repository | Out-String).Trim()
   Assert-LastExit "git shallow check"
   $depth = if ($shallow -eq "true") { @("--depth", "1") } else { @() }
@@ -445,8 +445,8 @@ function Update-CollieCheckout {
   Write-Output "now at $head"
 }
 
-function Refresh-CollieRegistry {
-  if (Test-CollieManagedCheckout) {
+function Refresh-GingerRegistry {
+  if (Test-GingerManagedCheckout) {
     Write-Output "note: Herdr-managed install - registry left alone (re-linking would block plugin reinstall)"
     return
   }
@@ -459,22 +459,22 @@ function Refresh-CollieRegistry {
   }
 }
 
-function Apply-CollieUpdate {
-  Invoke-CollieBuild
-  Stop-Collie
-  Start-Collie
-  Refresh-CollieRegistry
+function Apply-GingerUpdate {
+  Invoke-GingerBuild
+  Stop-Ginger
+  Start-Ginger
+  Refresh-GingerRegistry
   Write-Output "OK update complete"
 }
 
-function Update-Collie {
-  Update-CollieCheckout
+function Update-Ginger {
+  Update-GingerCheckout
   $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source
-  & $powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "collie-ctl.ps1") _apply-update
+  & $powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "ginger-ctl.ps1") _apply-update
   Assert-LastExit "apply update"
 }
 
-function Preserve-CollieCrashLogs {
+function Preserve-GingerCrashLogs {
   if (Test-Path -LiteralPath $script:LogFile) {
     Move-Item -LiteralPath $script:LogFile -Destination $script:PreviousLogFile -Force
   }
@@ -483,18 +483,18 @@ function Preserve-CollieCrashLogs {
   }
 }
 
-function Invoke-CollieBridge {
+function Invoke-GingerBridge {
   $bun = Resolve-Bun
   New-Item -ItemType Directory -Force -Path $script:ConfigDir | Out-Null
   $env:HERDR_SOCKET_PATH = $script:SocketPath
-  $env:COLLIE_PORT = [string]$script:Port
+  $env:GINGER_PORT = [string]$script:Port
   $env:HERDR_PLUGIN_CONFIG_DIR = $script:ConfigDir
   if (-not $env:HERDR_PLUGIN_STATE_DIR) {
     $localData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $env:USERPROFILE "AppData\Local" }
     $env:HERDR_PLUGIN_STATE_DIR = Join-Path $localData "herdr\plugins\$($script:PluginId)"
   }
   $bridge = Join-Path $script:PluginRoot "bridge\index.ts"
-  Stop-RecordedCollieProcesses
+  Stop-RecordedGingerProcesses
   while ($true) {
     "$PID|0" | Set-Content -LiteralPath $script:PidFile -NoNewline
     $process = Start-Process `
@@ -510,7 +510,7 @@ function Invoke-CollieBridge {
     $exitCode = $process.ExitCode
     "$PID|0" | Set-Content -LiteralPath $script:PidFile -NoNewline
     if ($exitCode -eq 0) { exit 0 }
-    Preserve-CollieCrashLogs
+    Preserve-GingerCrashLogs
     Start-Sleep -Seconds 5
   }
 }
@@ -518,16 +518,16 @@ function Invoke-CollieBridge {
 if ($MyInvocation.InvocationName -eq ".") { return }
 
 switch ($Command) {
-  "build" { Invoke-CollieBuild }
-  "start" { Start-Collie }
-  "stop" { Stop-Collie }
-  "restart" { Stop-Collie; Start-Collie }
-  "uninstall" { Uninstall-Collie }
-  "update" { Update-Collie }
-  "_apply-update" { Apply-CollieUpdate }
-  "status" { Show-CollieStatus }
-  "url" { Get-CollieUrl }
-  "version" { Get-CollieVersion }
+  "build" { Invoke-GingerBuild }
+  "start" { Start-Ginger }
+  "stop" { Stop-Ginger }
+  "restart" { Stop-Ginger; Start-Ginger }
+  "uninstall" { Uninstall-Ginger }
+  "update" { Update-Ginger }
+  "_apply-update" { Apply-GingerUpdate }
+  "status" { Show-GingerStatus }
+  "url" { Get-GingerUrl }
+  "version" { Get-GingerVersion }
   "logs" {
     $lines = if ($CommandArgs -and $CommandArgs.Count -gt 0) { [int]$CommandArgs[0] } else { 50 }
     if (Test-Path -LiteralPath $script:PreviousLogFile) { Write-Output "previous bridge crash (stdout):"; Get-Content -LiteralPath $script:PreviousLogFile -Tail $lines -Encoding UTF8 }
@@ -535,8 +535,8 @@ switch ($Command) {
     if (Test-Path -LiteralPath $script:LogFile) { Get-Content -LiteralPath $script:LogFile -Tail $lines -Encoding UTF8 } else { "(no log)" }
     if (Test-Path -LiteralPath $script:ErrorLogFile) { Get-Content -LiteralPath $script:ErrorLogFile -Tail $lines -Encoding UTF8 }
   }
-  "_exec-bridge" { Invoke-CollieBridge }
+  "_exec-bridge" { Invoke-GingerBridge }
   default {
-    Write-Error "usage: collie-ctl.ps1 {start|stop|restart|uninstall|update|version|build|status|url|logs}"
+    Write-Error "usage: ginger-ctl.ps1 {start|stop|restart|uninstall|update|version|build|status|url|logs}"
   }
 }

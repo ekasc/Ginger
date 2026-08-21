@@ -26,7 +26,7 @@ export function HomeRoute() {
   // loader, whose return type IS HomeData.
   const data = useRouteLoaderData(ROOT_ROUTE_ID) as HomeData;
   // A stalled load (a black-holed poll, or a pane-open tap whose navigation hangs) gallops the
-  // Collie mark within the threshold — instant feedback while you're still on the dashboard, even
+  // Ginger mark within the threshold — instant feedback while you're still on the dashboard, even
   // though the tap otherwise shows no visual change until its loader finally settles or times out.
   const stalled = useLoadingStalled();
   const navigate = useNavigate();
@@ -37,8 +37,8 @@ export function HomeRoute() {
   // mystery collapsed header, and a forty-space one shouldn't be handed a wall.
   const spacesOpen = openForCount(prefs.spacesOpen, data.workspaces.length);
 
-  const open = (id: string) => navigate(panePath(id, data.session));
-  const drillInto = (id: string) => navigate(spacePath(id, data.session));
+  const open = (id: string) => navigate(panePath(id, data.session), { viewTransition: true });
+  const drillInto = (id: string) => navigate(spacePath(id, data.session), { viewTransition: true });
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-screen-sm flex-1 flex-col">
@@ -54,7 +54,7 @@ export function HomeRoute() {
       />
 
       {/* Content region below the header: a viewport-clipped internal scroller. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-[6rem]">
         <ReadOnlyBanner device={data.device} />
 
         <main className="flex-1">

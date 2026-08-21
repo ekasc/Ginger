@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 import {
   BUILD_HEADER,
@@ -73,12 +73,12 @@ function cfg(overrides: Partial<Config> = {}): Config {
 
 describe("checkAccess — same-origin / CSRF gate", () => {
   test("allows a request with no Origin header (same-origin GET)", () => {
-    expect(checkAccess(req({ host: "collie.example.ts.net" }), cfg())).toEqual({ ok: true });
+    expect(checkAccess(req({ host: "ginger.example.ts.net" }), cfg())).toEqual({ ok: true });
   });
 
   test("allows when the Origin host equals the Host header", () => {
     const r = checkAccess(
-      req({ origin: "https://collie.example.ts.net", host: "collie.example.ts.net" }),
+      req({ origin: "https://ginger.example.ts.net", host: "ginger.example.ts.net" }),
       cfg(),
     );
     expect(r).toEqual({ ok: true });
@@ -86,7 +86,7 @@ describe("checkAccess — same-origin / CSRF gate", () => {
 
   test("rejects a genuine cross-origin request", () => {
     const r = checkAccess(
-      req({ origin: "https://evil.example.com", host: "collie.example.ts.net" }),
+      req({ origin: "https://evil.example.com", host: "ginger.example.ts.net" }),
       cfg(),
     );
     expect(r).toEqual({ ok: false, reason: "cross-origin rejected" });
@@ -94,17 +94,17 @@ describe("checkAccess — same-origin / CSRF gate", () => {
 
   test("always allows a localhost / 127.0.0.1 origin (loopback by design)", () => {
     expect(
-      checkAccess(req({ origin: "http://localhost:8787", host: "collie.example.ts.net" }), cfg()),
+      checkAccess(req({ origin: "http://localhost:8787", host: "ginger.example.ts.net" }), cfg()),
     ).toEqual({ ok: true });
     expect(checkAccess(req({ origin: "http://127.0.0.1:8787", host: "anything" }), cfg())).toEqual({
       ok: true,
     });
   });
 
-  test("allows an explicitly-configured extra origin (COLLIE_ALLOWED_ORIGINS)", () => {
-    const c = cfg({ allowedOrigins: ["https://collie.example.com"] });
+  test("allows an explicitly-configured extra origin (GINGER_ALLOWED_ORIGINS)", () => {
+    const c = cfg({ allowedOrigins: ["https://ginger.example.com"] });
     const r = checkAccess(
-      req({ origin: "https://collie.example.com", host: "collie.example.ts.net" }),
+      req({ origin: "https://ginger.example.com", host: "ginger.example.ts.net" }),
       c,
     );
     expect(r).toEqual({ ok: true });
@@ -146,8 +146,8 @@ describe("checkAccess — Tailscale identity gate", () => {
   });
 });
 
-describe("checkAccess — Host-header validation (COLLIE_PUBLIC_HOSTS)", () => {
-  const c = cfg({ publicHosts: ["collie.example.ts.net"] });
+describe("checkAccess — Host-header validation (GINGER_PUBLIC_HOSTS)", () => {
+  const c = cfg({ publicHosts: ["ginger.example.ts.net"] });
 
   test("DNS-rebinding: Origin==Host==evil host is rejected once publicHosts is set", () => {
     expect(
@@ -162,7 +162,7 @@ describe("checkAccess — Host-header validation (COLLIE_PUBLIC_HOSTS)", () => {
   test("a legit MagicDNS host with a matching Origin passes", () => {
     expect(
       checkAccess(
-        req({ origin: "https://collie.example.ts.net", host: "collie.example.ts.net" }),
+        req({ origin: "https://ginger.example.ts.net", host: "ginger.example.ts.net" }),
         c,
       ),
     ).toEqual({ ok: true });
@@ -175,17 +175,17 @@ describe("checkAccess — Host-header validation (COLLIE_PUBLIC_HOSTS)", () => {
 
   test("a Host derived from an allowed origin passes", () => {
     const c2 = cfg({
-      publicHosts: ["collie.example.ts.net"],
-      allowedOrigins: ["https://collie.example.com"],
+      publicHosts: ["ginger.example.ts.net"],
+      allowedOrigins: ["https://ginger.example.com"],
     });
     expect(
-      checkAccess(req({ origin: "https://collie.example.com", host: "collie.example.com" }), c2),
+      checkAccess(req({ origin: "https://ginger.example.com", host: "ginger.example.com" }), c2),
     ).toEqual({ ok: true });
   });
 
   test("empty publicHosts keeps legacy behaviour (Host==Origin==evil still passes reads)", () => {
     // Without opting in, an evil host that also sets a matching Origin passes the bare same-origin
-    // check — the documented legacy hole COLLIE_PUBLIC_HOSTS closes. Proves the default is unchanged.
+    // check — the documented legacy hole GINGER_PUBLIC_HOSTS closes. Proves the default is unchanged.
     expect(
       checkAccess(req({ origin: "https://evil.example.com", host: "evil.example.com" }), cfg()),
     ).toEqual({ ok: true });
@@ -194,7 +194,7 @@ describe("checkAccess — Host-header validation (COLLIE_PUBLIC_HOSTS)", () => {
 
 describe("checkAccess — Origin required for writes", () => {
   test("write with no Origin from a non-loopback Host is rejected", () => {
-    expect(checkAccess(req({ host: "collie.example.ts.net" }), cfg(), "write")).toEqual({
+    expect(checkAccess(req({ host: "ginger.example.ts.net" }), cfg(), "write")).toEqual({
       ok: false,
       reason: "origin required",
     });
@@ -205,13 +205,13 @@ describe("checkAccess — Origin required for writes", () => {
   });
 
   test("read with no Origin from a non-loopback Host still passes (the snapshot poll)", () => {
-    expect(checkAccess(req({ host: "collie.example.ts.net" }), cfg(), "read")).toEqual({ ok: true });
+    expect(checkAccess(req({ host: "ginger.example.ts.net" }), cfg(), "read")).toEqual({ ok: true });
   });
 
   test("write WITH a matching Origin passes (normal browser POST)", () => {
     expect(
       checkAccess(
-        req({ origin: "https://collie.example.ts.net", host: "collie.example.ts.net" }),
+        req({ origin: "https://ginger.example.ts.net", host: "ginger.example.ts.net" }),
         cfg(),
         "write",
       ),
@@ -237,19 +237,19 @@ describe("isHostAllowed", () => {
 });
 
 describe("resolveStaticPath — static path traversal guard", () => {
-  const WEB = "/srv/collie/web/dist";
+  const WEB = "/srv/ginger/web/dist";
 
   test("resolves a normal file under the web dir", () => {
     expect(resolveStaticPath("/assets/app.js", WEB)).toEqual({
       rel: "assets/app.js",
-      full: "/srv/collie/web/dist/assets/app.js",
+      full: "/srv/ginger/web/dist/assets/app.js",
     });
   });
 
   test("maps / to index.html", () => {
     expect(resolveStaticPath("/", WEB)).toEqual({
       rel: "index.html",
-      full: "/srv/collie/web/dist/index.html",
+      full: "/srv/ginger/web/dist/index.html",
     });
   });
 
@@ -258,7 +258,7 @@ describe("resolveStaticPath — static path traversal guard", () => {
   });
 
   test("rejects a sibling dir that merely shares the prefix (web/dist-x)", () => {
-    // normalize(join(WEB, "../dist-x/evil.js")) === "/srv/collie/web/dist-x/evil.js" — a bare
+    // normalize(join(WEB, "../dist-x/evil.js")) === "/srv/ginger/web/dist-x/evil.js" — a bare
     // startsWith(WEB) would accept it; the `+ sep` boundary is what rejects it.
     expect(resolveStaticPath("/../dist-x/evil.js", WEB)).toBeNull();
   });
@@ -675,9 +675,9 @@ describe("guard applies the device gate to writes only", () => {
   const HDR = "x-device-id";
   const c = cfg({ deviceHeader: HDR, deviceAllowlist: ["phone"] });
   const write = (headers: Record<string, string>) =>
-    guard(req({ host: "collie.ts.net", origin: "https://collie.ts.net", ...headers }), c, "write");
+    guard(req({ host: "ginger.ts.net", origin: "https://ginger.ts.net", ...headers }), c, "write");
   const read = (headers: Record<string, string>) =>
-    guard(req({ host: "collie.ts.net", ...headers }), c, "read");
+    guard(req({ host: "ginger.ts.net", ...headers }), c, "read");
 
   test("write with no device header is refused with 403", () => {
     const denied = write({});
@@ -749,8 +749,8 @@ describe("startupWarnings — security-posture nags", () => {
 
   test("skipServe + trustedUser: warns the identity gate is inert and points at the device header", () => {
     const ws = startupWarnings(cfg({ skipServe: true, trustedUser: "me@example.com" }));
-    expect(has(ws, "COLLIE_TRUSTED_USER has no effect")).toBe(true);
-    expect(has(ws, "COLLIE_DEVICE_HEADER")).toBe(true);
+    expect(has(ws, "GINGER_TRUSTED_USER has no effect")).toBe(true);
+    expect(has(ws, "GINGER_DEVICE_HEADER")).toBe(true);
     // The pointer must name the doc the variant actually lives in — B–E moved to DEPLOYMENT.md in
     // 0.31.0, while Variant A stayed in the README (pinned in the empty-trustedUser test below).
     expect(has(ws, "DEPLOYMENT.md → Variant C")).toBe(true);
@@ -760,30 +760,30 @@ describe("startupWarnings — security-posture nags", () => {
 
   test("skipServe + empty trustedUser: no empty-trustedUser warning at all", () => {
     const ws = startupWarnings(cfg({ skipServe: true, trustedUser: "" }));
-    expect(has(ws, "COLLIE_TRUSTED_USER")).toBe(false);
+    expect(has(ws, "GINGER_TRUSTED_USER")).toBe(false);
   });
 
   test("no skipServe + empty trustedUser: the existing Variant-A warning still fires", () => {
     const ws = startupWarnings(cfg({ skipServe: false, trustedUser: "" }));
-    expect(has(ws, "COLLIE_TRUSTED_USER is empty")).toBe(true);
+    expect(has(ws, "GINGER_TRUSTED_USER is empty")).toBe(true);
     expect(has(ws, "README → Variant A")).toBe(true);
   });
 
   test("no skipServe + trustedUser set: no identity warning (correctly configured)", () => {
     const ws = startupWarnings(cfg({ skipServe: false, trustedUser: "me@example.com" }));
-    expect(has(ws, "COLLIE_TRUSTED_USER")).toBe(false);
+    expect(has(ws, "GINGER_TRUSTED_USER")).toBe(false);
   });
 
-  test("empty publicHosts: the Host-validation warning fires and no longer names COLLIE_SERVE_MODE", () => {
+  test("empty publicHosts: the Host-validation warning fires and no longer names GINGER_SERVE_MODE", () => {
     const ws = startupWarnings(cfg({ publicHosts: [] }));
-    expect(has(ws, "COLLIE_PUBLIC_HOSTS is empty")).toBe(true);
-    // The reworded clause must not reference the script-only COLLIE_SERVE_MODE var.
-    expect(has(ws, "COLLIE_SERVE_MODE")).toBe(false);
+    expect(has(ws, "GINGER_PUBLIC_HOSTS is empty")).toBe(true);
+    // The reworded clause must not reference the script-only GINGER_SERVE_MODE var.
+    expect(has(ws, "GINGER_SERVE_MODE")).toBe(false);
   });
 
   test("populated publicHosts: no Host-validation warning", () => {
-    const ws = startupWarnings(cfg({ publicHosts: ["collie.example.ts.net"] }));
-    expect(has(ws, "COLLIE_PUBLIC_HOSTS")).toBe(false);
+    const ws = startupWarnings(cfg({ publicHosts: ["ginger.example.ts.net"] }));
+    expect(has(ws, "GINGER_PUBLIC_HOSTS")).toBe(false);
   });
 });
 
@@ -807,16 +807,16 @@ describe("normalizeTabLabel", () => {
   });
 });
 
-// The X-Collie-Build response header is what a no-service-worker client polls to notice a live
+// The X-Ginger-Build response header is what a no-service-worker client polls to notice a live
 // rebuild (web/src/lib/server-build.ts). withBuildHeader is the pure attach helper; the handlers
-// that call it (snapshot/pane) stay untested by convention (they need Bun.serve + the socket).
+// that call it (snapshot/pane) stay untested by convention (they need the listener + the socket).
 describe("withBuildHeader", () => {
   test("sets the build header to the given id and returns the same response", () => {
     const res = new Response("body");
     const out = withBuildHeader(res, "0.13.0+abc.123");
     expect(out).toBe(res);
     expect(out.headers.get(BUILD_HEADER)).toBe("0.13.0+abc.123");
-    expect(BUILD_HEADER).toBe("x-collie-build");
+    expect(BUILD_HEADER).toBe("x-ginger-build");
   });
 
   test("overwrites any existing build header (last write wins)", () => {
@@ -870,7 +870,7 @@ describe("isReservedAuthPath — the namespace a fronting proxy owns", () => {
     expect(isReservedAuthPath("/auth/oidc/callback")).toBe(true);
   });
 
-  test("leaves Collie's own routes alone, including a mere prefix match", () => {
+  test("leaves Ginger's own routes alone, including a mere prefix match", () => {
     for (const path of ["/", "/settings", "/pane/w1:p1", "/authors", "/api/snapshot"]) {
       expect(isReservedAuthPath(path)).toBe(false);
     }

@@ -81,8 +81,10 @@ export function AgentCard({
     <button
       type="button"
       onClick={onClick}
+      // View Transition morph target — detail header uses matching name
+      style={{ viewTransitionName: `agent-${agent.paneId}` } as React.CSSProperties}
       className={cn(
-        "w-full text-left transition-transform active:scale-[0.99]",
+        "w-full text-left transition-transform active:scale-[0.99] touch-manipulation [-webkit-tap-highlight-color:transparent] min-h-[44px]",
         // No radius on a flat row. These sit in a `divide-y` list, and a rounded hover fill under a
         // full-width straight hairline reads as a rendering fault — the corners pull away from a
         // line that doesn't follow them. A radius here would need a real border to belong to; the
@@ -126,10 +128,10 @@ export function AgentCard({
         <div className="min-w-0 flex-1">
           {inTab ? (
             <div className="flex min-w-0 items-baseline gap-2">
-              <span className="min-w-0 flex-1 truncate font-medium">{tabTitle.primary}</span>
+              <span className="min-w-0 flex-1 truncate font-medium [overflow-wrap:anywhere]">{tabTitle.primary}</span>
             </div>
           ) : (
-            <div className="flex min-w-0 items-baseline gap-1">
+            <div className="flex min-w-0 items-baseline gap-1 [overflow-wrap:anywhere]">
               {/* With a tab present the project yields width first (capped, truncatable) and the
                   tab — the discriminator — takes the rest. With NO tab the project IS the name, so
                   it takes the width itself; leaving the fill on the tab span meant an unlabelled
@@ -137,7 +139,7 @@ export function AgentCard({
                   it ("comm_cli 37m"). */}
               <span
                 className={cn(
-                  "truncate text-muted-foreground",
+                  "truncate text-muted-foreground [overflow-wrap:anywhere]",
                   parts.tab ? "max-w-[45%] shrink" : "min-w-0 flex-1",
                 )}
               >
@@ -148,7 +150,7 @@ export function AgentCard({
                   <span className="shrink-0 text-muted-foreground/60" aria-hidden>
                     ·
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-medium">{parts.tab}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium [overflow-wrap:anywhere]">{parts.tab}</span>
                 </>
               )}
               {/* The age rides the title row: alone on a line of its own it claimed the same

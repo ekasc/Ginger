@@ -78,7 +78,7 @@ export function SpaceRoute() {
       />
 
       {/* Content region below the header: the viewport-clipped scroller. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-[6rem]">
         <ReadOnlyBanner device={data.device} />
 
         {selectedWs && (

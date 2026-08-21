@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 import { StateEngine, type EngineSnapshot } from "./state-engine.ts";
 import type { HerdrClient } from "./herdr-client.ts";

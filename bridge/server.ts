@@ -1,6 +1,9 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { extname, join, normalize, sep } from "node:path";
+
+import { Hono } from "hono";
+import { serve } from "@hono/node-server";
 import type { ActivityLedger } from "./activity.ts";
 import type { AuditLog } from "./audit.ts";
 import type { Config } from "./config.ts";
@@ -42,10 +45,47 @@ const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 // Multipart wraps the file in a boundary + part headers, so a legitimately-sized image arrives a
 // little over MAX_UPLOAD_BYTES on the wire. Allow a small slack for the Content-Length pre-check.
 const MAX_UPLOAD_OVERHEAD = 64 * 1024; // 64 KB
-// Hard cap the runtime enforces on ANY request body (Bun.serve maxRequestBodySize). Bigger than the
-// upload cap + overhead so the handler's own 413 fires first for honest clients; this cuts off a
-// chunked or lying client that never sends an accurate Content-Length.
+// Hard cap the server enforces on ANY request body (was Bun.serve's maxRequestBodySize; now
+// capBody() below). Bigger than the upload cap + overhead so the handler's own 413 fires first for
+// honest clients; this cuts off a chunked or lying client that never sends an accurate
+// Content-Length.
 const MAX_REQUEST_BODY_BYTES = 12 * 1024 * 1024; // 12 MB
+
+/**
+ * Enforce {@link MAX_REQUEST_BODY_BYTES} on every request, replacing the runtime cap Bun.serve used
+ * to provide. A lying Content-Length is not trusted: the body is streamed and cut off the moment it
+ * exceeds the cap. Returns the original Request untouched when there is nothing to buffer (no body,
+ * or a body that arrived fully within the cap as declared AND actually read), or a 413 Response.
+ */
+export async function capBody(req: Request): Promise<Request | Response> {
+  const declared = Number(req.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > MAX_REQUEST_BODY_BYTES) return tooLarge();
+  if (!req.body) return req;
+  const reader = req.body.getReader();
+  let total = 0;
+  const chunks: Uint8Array[] = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_REQUEST_BODY_BYTES) {
+      await reader.cancel();
+      return tooLarge();
+    }
+    chunks.push(value);
+  }
+  if (chunks.length === 0) return req;
+  const body = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+  return new Request(req.url, {
+    method: req.method,
+    headers: req.headers,
+    body: new Uint8Array(body),
+  });
+}
+
+function tooLarge(): Response {
+  return text("Payload Too Large", 413);
+}
 // Upper bound on the pane-read `lines` param — don't trust the client (or Herdr) to cap it.
 const MAX_READ_LINES = 10_000;
 const MAX_EXPECTED_PROMPT_CHARS = 8192;
@@ -59,7 +99,7 @@ const IMAGE_EXT: Record<string, string> = {
 
 // The built PWA lives in web/dist (Vite output). If it's missing, the bridge still runs the API
 // — only the static UI 503s with a hint to build.
-const WEB_DIR = join(import.meta.dir, "..", "web", "dist");
+const WEB_DIR = join(import.meta.dirname, "..", "web", "dist");
 
 const CONTENT_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -107,17 +147,17 @@ const TAB_ACTION_ROUTE = /^\/api\/tab\/([^/]+)\/(rename|close)$/;
  * Header the web app sets on its own pane reads, and the ONLY thing that lets a read mark a pane
  * seen. See {@link marksPaneSeen} for why a header, of all things, is the check.
  */
-export const SEEN_HEADER = "x-collie-seen";
+export const SEEN_HEADER = "x-ginger-seen";
 
 /**
- * Whether this request proves it came from Collie's own page, and may therefore stamp the pane as
+ * Whether this request proves it came from Ginger's own page, and may therefore stamp the pane as
  * seen (bridge/activity.ts).
  *
  * This exists because marking-seen made a **read-level GET mutate server state**, which it never did
  * before. `checkAccess` deliberately does not demand an `Origin` on reads — browsers omit it on
  * same-origin GETs, so demanding one would reject the real client — and that exemption was safe only
  * while reads had no side effects. Without this check, a page the operator visits while on the
- * tailnet could fire `<img src="https://collie…/api/pane/w1:p1">` at guessable pane ids and silently
+ * tailnet could fire `<img src="https://ginger…/api/pane/w1:p1">` at guessable pane ids and silently
  * clear the "Ready · unseen" section: the response is opaque to the attacker, but the write lands,
  * and the operator simply stops being told their agents finished.
  *
@@ -161,14 +201,10 @@ export function startServer(opts: {
   // index.ts, wired to its StateEngine transitions). The routes here only fan preference changes and
   // snooze-clears across every live session's coordinator.
 
-  const server = Bun.serve({
-    hostname: cfg.host,
-    port: cfg.port,
-    // Runtime cap on any request body — a chunked/lying client is cut off here even if its
-    // Content-Length is absent or false. The upload handler still does its own precise check.
-    maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
-
-    async fetch(req) {
+  // The request handler is runtime-agnostic (standard fetch Request/Response); the Node adapter
+  // (@hono/node-server) binds it to a real listener. Hono mounts it so future routes can register
+  // alongside without re-plumbing the transport.
+  const handleApi = async (req: Request): Promise<Response> => {
       const url = new URL(req.url);
       const { pathname } = url;
 
@@ -203,7 +239,7 @@ export function startServer(opts: {
             ...(device.enforced ? { device } : {}),
             // The one place a pane leaves the bridge: the session ref is stripped to a presence flag
             // here, so an agent-reported filesystem path never reaches a browser (see toPaneWire).
-            // The flag is computed against the registry, so a harness Herdr detects but Collie has no
+            // The flag is computed against the registry, so a harness Herdr detects but Ginger has no
             // journal for doesn't advertise a History button that can only ever come back empty.
             // withActivity runs FIRST: it returns an AgentView, which is what toPaneWire consumes,
             // and the two timestamps then ride through its rest-spread onto the wire shape.
@@ -292,11 +328,11 @@ export function startServer(opts: {
 
       // ── Misc API ─────────────────────────────────────────────────────────
       if (pathname === "/api/config") {
-        // Read-level, like the other non-terminal endpoints. Nothing Collie puts here is a
+        // Read-level, like the other non-terminal endpoints. Nothing Ginger puts here is a
         // credential — the VAPID public key is handed to every browser by design — but the payload
-        // is no longer entirely Collie's: operatorCommands is operator-authored text, and any read
+        // is no longer entirely Ginger's: operatorCommands is operator-authored text, and any read
         // client sees it verbatim (`.env.example` says so where it is set).
-        // It was also the one route that skipped checkAccess entirely, so COLLIE_PUBLIC_HOSTS
+        // It was also the one route that skipped checkAccess entirely, so GINGER_PUBLIC_HOSTS
         // didn't cover it and a rebound DNS name could read it. The client only ever calls this
         // same-origin, and a refusal can't be mistaken for an outage: ConnectionBanner
         // short-circuits to AuthErrorBanner before its red-state probe runs. Noted in #32.
@@ -397,15 +433,31 @@ export function startServer(opts: {
       // ── Reserved for a fronting proxy's sign-in page ─────────────────────
       // `/auth/` is the one path the service worker always passes to the network (web/src/lib/
       // sw-routes.ts), so it is the only address an installed PWA can reach when a proxy in front of
-      // the bridge refuses a stale session. Collie never routes it. If a request gets this far, no
+      // the bridge refuses a stale session. Ginger never routes it. If a request gets this far, no
       // proxy claimed it — say so, instead of letting the SPA fallback answer with the app shell and
       // leave the operator staring at the UI they were trying to escape.
       if (isReservedAuthPath(pathname)) return reservedAuthPlaceholder();
 
       // ── Static PWA (with SPA fallback) ───────────────────────────────────
       return serveStatic(pathname);
-    },
+  };
+
+  const app = new Hono();
+  app.all("*", async (c) => {
+    // Runtime cap on any request body — a chunked/lying client is cut off here even if its
+    // Content-Length is absent or false. The upload handler still does its own precise check.
+    const capped = await capBody(c.req.raw);
+    if (capped instanceof Response) return capped;
+    return handleApi(capped);
   });
+
+  const nodeServer = serve({ fetch: app.fetch, hostname: cfg.host, port: cfg.port });
+  const server = {
+    /** Drain-compatible stop: resolves once the listener has fully closed. */
+    stop: async (): Promise<void> => {
+      await new Promise<void>((resolve) => nodeServer.close(() => resolve()));
+    },
+  };
 
   console.log(`[bridge] listening on http://${cfg.host}:${cfg.port}  (poll ${cfg.pollMs}ms)`);
   if (cfg.deviceHeader) {
@@ -421,10 +473,10 @@ export function startServer(opts: {
 /**
  * The security-posture warnings emitted once at startup, as plain strings (each already prefixed
  * `[bridge] WARNING:`). Pure + exported so the exact set that fires for a given {@link Config} is
- * unit-testable without standing up Bun.serve; the bootstrap in {@link startServer} just logs each
+ * unit-testable without standing up the HTTP listener; the bootstrap in {@link startServer} just logs each
  * via `console.warn`. The identity-gate advice forks on {@link Config.skipServe}: behind a reverse
  * proxy the `Tailscale-User-Login` header is never injected, so trustedUser is inert (nag toward
- * COLLIE_DEVICE_HEADER instead), whereas under `tailscale serve` an empty trustedUser is the open
+ * GINGER_DEVICE_HEADER instead), whereas under `tailscale serve` an empty trustedUser is the open
  * door Variant A closes.
  */
 export function startupWarnings(cfg: Config): string[] {
@@ -436,7 +488,7 @@ export function startupWarnings(cfg: Config): string[] {
   }
   if (cfg.deviceHeader && cfg.deviceAllowlist.length === 0) {
     warnings.push(
-      `[bridge] WARNING: COLLIE_DEVICE_HEADER set but COLLIE_DEVICE_ALLOWLIST is empty — every device is read-only`,
+      `[bridge] WARNING: GINGER_DEVICE_HEADER set but GINGER_DEVICE_ALLOWLIST is empty — every device is read-only`,
     );
   }
   if (cfg.skipServe) {
@@ -444,17 +496,17 @@ export function startupWarnings(cfg: Config): string[] {
     // an identity to enforce — trustedUser is dead config. Only nag when it's set (a likely mistake).
     if (cfg.trustedUser) {
       warnings.push(
-        `[bridge] WARNING: COLLIE_TRUSTED_USER has no effect under COLLIE_SKIP_SERVE=1 — without tailscale serve in front, the Tailscale-User-Login header is never injected. Use COLLIE_DEVICE_HEADER for per-device auth (see DEPLOYMENT.md → Variant C).`,
+        `[bridge] WARNING: GINGER_TRUSTED_USER has no effect under GINGER_SKIP_SERVE=1 — without tailscale serve in front, the Tailscale-User-Login header is never injected. Use GINGER_DEVICE_HEADER for per-device auth (see DEPLOYMENT.md → Variant C).`,
       );
     }
   } else if (!cfg.trustedUser) {
     warnings.push(
-      `[bridge] WARNING: COLLIE_TRUSTED_USER is empty — any tailnet device/user that reaches the bridge gets full write access. Set it to your tailnet login (see README → Variant A).`,
+      `[bridge] WARNING: GINGER_TRUSTED_USER is empty — any tailnet device/user that reaches the bridge gets full write access. Set it to your tailnet login (see README → Variant A).`,
     );
   }
   if (cfg.publicHosts.length === 0) {
     warnings.push(
-      `[bridge] WARNING: COLLIE_PUBLIC_HOSTS is empty — Host-header validation is OFF (DNS rebinding not blocked). Set it to your MagicDNS name, especially under plain-HTTP serve mode or behind a reverse proxy.`,
+      `[bridge] WARNING: GINGER_PUBLIC_HOSTS is empty — Host-header validation is OFF (DNS rebinding not blocked). Set it to your MagicDNS name, especially under plain-HTTP serve mode or behind a reverse proxy.`,
     );
   }
   return warnings;
@@ -512,14 +564,14 @@ async function readPane(
 /**
  * Map a Herdr pane read to the REST response body. Pure + exported so the `revision` passthrough
  * (the client's prompt-select race guard depends on it) is covered by the bridge unit tests without
- * standing up Bun.serve / the socket client.
+ * standing up the HTTP listener / the socket client.
  */
 export function paneReadResponse(paneId: string, read: PaneRead): PaneReadResponse {
   return { paneId, text: read.text, truncated: read.truncated, revision: read.revision };
 }
 
 /**
- * Parse the history page params. Pure + exported so the clamping is unit-tested without Bun.serve.
+ * Parse the history page params. Pure + exported so the clamping is unit-tested without the HTTP listener.
  * `before` is an opaque cursor (a turn's uuid) that only ever reaches an in-memory `findIndex`, so it
  * needs no validation beyond length — it never touches the filesystem.
  */
@@ -905,8 +957,8 @@ async function renamePane(
  * Validate an untrusted tab-rename body's `label`. A tab label is a NON-null, NON-empty string:
  * herdr's `tab.rename` rejects `null`, and an empty string is stored literally (a blank tab chip)
  * rather than clearing to the default number — both live-verified 2026-07-19. So, unlike a pane label
- * (where a blank field clears to `null`), Collie has no "clear" for a tab and rejects a blank label.
- * Pure + exported so the rule is unit-testable without standing up Bun.serve.
+ * (where a blank field clears to `null`), Ginger has no "clear" for a tab and rejects a blank label.
+ * Pure + exported so the rule is unit-testable without standing up the HTTP listener.
  */
 export function normalizeTabLabel(
   v: unknown,
@@ -1103,7 +1155,7 @@ async function uploadPane(
     const safePane = paneId.replace(/[^A-Za-z0-9_-]/g, "_");
     const filename = `${safePane}-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
     const fullPath = join(dir, filename);
-    await Bun.write(fullPath, file);
+    await writeFile(fullPath, Buffer.from(await file.arrayBuffer()));
     audit.record({
       action: "upload",
       paneId,
@@ -1119,11 +1171,11 @@ async function uploadPane(
 
 /**
  * Access gate for the API:
- *  - Host allowlist (opt-in): when COLLIE_PUBLIC_HOSTS is set, the request's Host header must be a
+ *  - Host allowlist (opt-in): when GINGER_PUBLIC_HOSTS is set, the request's Host header must be a
  *    loopback form, one of those hosts, or the host of an allowed origin — otherwise rejected,
  *    BEFORE any Origin logic (fail-closed). This defeats DNS rebinding, where a browser is tricked
  *    into sending Host==Origin==evil.example so a bare same-origin check trivially passes — acute
- *    under COLLIE_SERVE_MODE=http (no TLS). Empty COLLIE_PUBLIC_HOSTS keeps the legacy behaviour so
+ *    under GINGER_SERVE_MODE=http (no TLS). Empty GINGER_PUBLIC_HOSTS keeps the legacy behaviour so
  *    existing deployments don't break (see the startup warning).
  *  - Same-origin only (Origin host must equal Host) — defeats cross-site requests/CSRF. Browsers
  *    omit Origin on same-origin GETs (so the snapshot poll passes); they send it on POSTs.
@@ -1141,7 +1193,7 @@ export function checkAccess(
 ): { ok: true } | { ok: false; reason: string } {
   const host = req.headers.get("host") ?? "";
 
-  // Host-header allowlist — only when the operator opted in (COLLIE_PUBLIC_HOSTS non-empty). Fail
+  // Host-header allowlist — only when the operator opted in (GINGER_PUBLIC_HOSTS non-empty). Fail
   // closed, before the Origin logic, so a rebinding request (Host==Origin==evil) never reaches it.
   if (cfg.publicHosts.length > 0 && !isHostAllowed(host, cfg)) {
     return { ok: false, reason: "host not allowed" };
@@ -1176,7 +1228,7 @@ export function checkAccess(
 
 /**
  * Whether a Host header is one the bridge will answer to under the opt-in host allowlist: a loopback
- * form, an explicit COLLIE_PUBLIC_HOSTS entry, or the host of a configured allowed origin. Pure +
+ * form, an explicit GINGER_PUBLIC_HOSTS entry, or the host of a configured allowed origin. Pure +
  * exported for tests.
  */
 export function isHostAllowed(host: string, cfg: Config): boolean {
@@ -1212,7 +1264,7 @@ export function guard(req: Request, cfg: Config, level: "read" | "write"): Respo
 
 /**
  * Optional per-device authorisation, layered on top of {@link checkAccess}. Off by default; enabled
- * by setting COLLIE_DEVICE_HEADER to the header a trusted upstream proxy injects, carrying an opaque
+ * by setting GINGER_DEVICE_HEADER to the header a trusted upstream proxy injects, carrying an opaque
  * device identifier. The header is trusted only because the bridge binds loopback behind the proxy,
  * so a direct client can't forge it (the same trust basis as the Tailscale identity header). Matrix:
  *
@@ -1326,15 +1378,15 @@ function supersededEndpoint(body: unknown): string | undefined {
 }
 
 // Build id of the bundle currently on disk (written by the Vite build to dist/build-info.json).
-// Surfaced via the X-Collie-Build header and /api/config so a stale, service-worker-cached client
+// Surfaced via the X-Ginger-Build header and /api/config so a stale, service-worker-cached client
 // can tell it's behind. Cached by file mtime so a frontend rebuild (live, no restart) is picked up.
 let buildCache: { id: string; mtime: number } | null = null;
 async function buildId(): Promise<string> {
   try {
-    const f = Bun.file(join(WEB_DIR, "build-info.json"));
-    const mtime = f.lastModified;
+    const full = join(WEB_DIR, "build-info.json");
+    const mtime = (await stat(full)).mtimeMs;
     if (!buildCache || buildCache.mtime !== mtime) {
-      const data = (await f.json()) as { id?: string };
+      const data = JSON.parse(await readFile(full, "utf8")) as { id?: string };
       buildCache = { id: data.id ?? "unknown", mtime };
     }
     return buildCache.id;
@@ -1348,7 +1400,7 @@ async function buildId(): Promise<string> {
 // worker — the plain-HTTP deployments where the SW can't register, so the SW-based auto-reload never
 // runs (see web/src/lib/self-update.ts). Also set on static responses (serveStatic). A named constant
 // so both sides agree on the spelling.
-export const BUILD_HEADER = "x-collie-build";
+export const BUILD_HEADER = "x-ginger-build";
 
 /**
  * Attach the current bundle's build id to a response so a polling client can observe a server-side
@@ -1380,7 +1432,7 @@ export function resolveStaticPath(
  * The namespace reserved for the operator's front door. Matches `/auth` with or without a trailing
  * slash and anything beneath it — a proxy may serve one page or a whole flow. Kept in lockstep with
  * the service worker's navigation denylist (`web/src/lib/sw-routes.ts`); if these two disagree, an
- * installed PWA either can't reach the proxy or can't reach Collie. Pure + exported for tests.
+ * installed PWA either can't reach the proxy or can't reach Ginger. Pure + exported for tests.
  */
 export function isReservedAuthPath(pathname: string): boolean {
   return pathname === "/auth" || pathname.startsWith("/auth/");
@@ -1388,7 +1440,7 @@ export function isReservedAuthPath(pathname: string): boolean {
 
 /**
  * What `/auth/` says when nothing is in front of the bridge. Deliberately a 404: the path is
- * reserved, not implemented — Collie has no sign-in of its own and must not imply otherwise. Plain
+ * reserved, not implemented — Ginger has no sign-in of its own and must not imply otherwise. Plain
  * HTML with no inline style or script (the strict CSP forbids both) and a link home, because in an
  * installed PWA this page may be the only thing on screen and there is no address bar to leave it.
  * Unauthenticated by design: it sits outside every gate, since the reason to be here is that a gate
@@ -1400,16 +1452,16 @@ function reservedAuthPlaceholder(): Response {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Nothing configured here — Collie</title>
+<title>Nothing configured here — Ginger</title>
 </head>
 <body>
 <h1>Nothing is configured at this address</h1>
-<p>Collie reserves <code>/auth/</code> for a reverse proxy sitting in front of it, so that an
-installed app has somewhere to reach a sign-in or device-enrolment page. Collie itself serves
+<p>Ginger reserves <code>/auth/</code> for a reverse proxy sitting in front of it, so that an
+installed app has somewhere to reach a sign-in or device-enrolment page. Ginger itself serves
 nothing here and has no sign-in of its own.</p>
-<p>If you are the operator: point this path at your proxy's sign-in flow. See <em>Serving Collie
+<p>If you are the operator: point this path at your proxy's sign-in flow. See <em>Serving Ginger
 behind your own reverse proxy</em> in the README.</p>
-<p><a href="/">Back to Collie</a></p>
+<p><a href="/">Back to Ginger</a></p>
 </body>
 </html>
 `;
@@ -1430,15 +1482,21 @@ async function serveStatic(pathname: string): Promise<Response> {
   if (!resolved) return text("forbidden", 403);
   let { rel, full } = resolved;
 
-  let file = Bun.file(full);
-  if (!(await file.exists())) {
+  const exists = async (p: string): Promise<boolean> => {
+    try {
+      await stat(p);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (!(await exists(full))) {
     // SPA fallback: extension-less paths fall back to index.html; missing assets 404.
     if (extname(rel) === "") {
       rel = "index.html";
       full = join(WEB_DIR, "index.html");
-      file = Bun.file(full);
-      if (!(await file.exists())) {
-        return text("frontend not built — run `bun run build` in web/", 503);
+      if (!(await exists(full))) {
+        return text("frontend not built — run `pnpm --filter ginger-web build`", 503);
       }
     } else {
       return text("not found", 404);
@@ -1453,7 +1511,7 @@ async function serveStatic(pathname: string): Promise<Response> {
   };
   if (ext === ".html") headers["content-security-policy"] = CSP;
   if (rel === "sw.js") headers["service-worker-allowed"] = "/";
-  return secure(new Response(file, { headers }));
+  return secure(new Response(await readFile(full), { headers }));
 }
 
 /**

@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { mkdir, realpath, rm, symlink } from "node:fs/promises";
+import { describe, expect, test } from "vitest";
+import { mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
 import { isPiSessionId, parsePiTranscript, PiTranscriptSource } from "./pi.ts";
@@ -154,16 +154,16 @@ describe("PiTranscriptSource — path refs are confined to the root", () => {
    *   base/sessions/--repo--/sneaky.jsonl → ../../outside.jsonl   a symlink out of the root
    */
   async function fixture() {
-    const created = `${tmpdir()}/collie-pi-${Math.floor(performance.now() * 1000)}`;
+    const created = `${tmpdir()}/ginger-pi-${Math.floor(performance.now() * 1000)}`;
     await mkdir(created, { recursive: true });
     const base = await realpath(created);
     const root = `${base}/sessions`;
     const project = `${root}/--var-home-you-repo--`;
     await mkdir(project, { recursive: true });
     const log = `${project}/2026-07-29T10-00-00-000Z_${SID}.jsonl`;
-    await Bun.write(log, speech("a", "user", "hi"));
+    await writeFile(log, speech("a", "user", "hi"));
     const outside = `${base}/outside.jsonl`;
-    await Bun.write(outside, speech("z", "user", "secrets"));
+    await writeFile(outside, speech("z", "user", "secrets"));
     const sneaky = `${project}/2026-07-29T11-00-00-000Z_${OUTSIDE_SID}.jsonl`;
     await symlink(outside, sneaky);
     return { base, root, log, sneaky };
@@ -225,7 +225,7 @@ describe("PiTranscriptSource — several sessions roots", () => {
   const B = "019f4665-7df0-7540-a64f-7068335f21b0";
 
   async function fixture() {
-    const created = `${tmpdir()}/collie-pi-roots-${Math.floor(performance.now() * 1000)}`;
+    const created = `${tmpdir()}/ginger-pi-roots-${Math.floor(performance.now() * 1000)}`;
     await mkdir(created, { recursive: true });
     const base = await realpath(created);
     const first = `${base}/first`;
@@ -234,10 +234,10 @@ describe("PiTranscriptSource — several sessions roots", () => {
     await mkdir(`${second}/--side--`, { recursive: true });
     const logA = `${first}/--repo--/2026-08-11T09-00-00-000Z_${A}.jsonl`;
     const logB = `${second}/--side--/2026-08-11T10-00-00-000Z_${B}.jsonl`;
-    await Bun.write(logA, speech("a", "user", "one"));
-    await Bun.write(logB, speech("b", "user", "two"));
+    await writeFile(logA, speech("a", "user", "one"));
+    await writeFile(logB, speech("b", "user", "two"));
     const outside = `${base}/outside.jsonl`;
-    await Bun.write(outside, speech("z", "user", "secrets"));
+    await writeFile(outside, speech("z", "user", "secrets"));
     return { base, first, second, logA, logB, outside };
   }
 

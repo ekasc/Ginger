@@ -54,7 +54,7 @@ export function DetailRoute() {
   useEffect(() => {
     if (gone && root.bridge === "connected" && !root.error) {
       setStatus("Pane closed", "info");
-      navigate(homePath(session), { replace: true });
+      navigate(homePath(session), { replace: true, viewTransition: true });
     }
   }, [gone, root.bridge, root.error, navigate, session]);
 
@@ -75,8 +75,8 @@ export function DetailRoute() {
       bridge={root.bridge}
       error={root.error}
       stalled={stalled}
-      onBack={() => navigate(homePath(session))}
-      onSelect={(id) => navigate(panePath(id, session))}
+      onBack={() => navigate(homePath(session), { viewTransition: true })}
+      onSelect={(id) => navigate(panePath(id, session), { viewTransition: true })}
     />
   );
 }

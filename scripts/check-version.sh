@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Version consistency gate for Collie.
+# Version consistency gate for Ginger.
 #
 # The plugin's version lives in three files that MUST agree, plus a matching CHANGELOG entry:
 #   - herdr-plugin.toml   (canonical — this is what Herdr reads)
-#   - package.json        (bridge / Bun server)
+#   - package.json        (bridge / Node server)
 #   - web/package.json    (PWA frontend)
 #   - CHANGELOG.md        (newest "## [x.y.z]" heading)
 #
-# Exits non-zero with a clear message on any mismatch. Run by `collie-ctl.sh build` and the
+# Exits non-zero with a clear message on any mismatch. Run by `ginger-ctl.sh build` and the
 # pre-commit hook. See CLAUDE.md → "Versioning" for the policy.
 set -euo pipefail
 

@@ -74,7 +74,7 @@ export interface AgentView {
    */
   lastActiveAt?: number;
   /**
-   * Epoch ms you last opened or drove this pane through Collie. `lastActiveAt > lastSeenAt` on a
+   * Epoch ms you last opened or drove this pane through Ginger. `lastActiveAt > lastSeenAt` on a
    * `done` agent IS the "finished while you weren't looking" state — there is no stored seen flag.
    */
   lastSeenAt?: number;
@@ -103,7 +103,7 @@ export type PaneWire = Omit<AgentView, "agentSession"> & {
  * Strip a pane down to its wire shape. The one place the session ref leaves the bridge's hands.
  *
  * `hasJournal` is asked rather than assumed: a harness can name a session while having no adapter to
- * read it (Herdr detects more agents than Collie has journals for). Keying the flag on the ref alone
+ * read it (Herdr detects more agents than Ginger has journals for). Keying the flag on the ref alone
  * would advertise a History affordance that always comes back empty, so the registry gets a vote.
  */
 export function toPaneWire(pane: AgentView, hasJournal: (agent: string) => boolean): PaneWire {
@@ -140,7 +140,7 @@ export type BridgeStatus = "connected" | "disconnected";
  * single-session deployment reports exactly one (the primary), so nothing about the UI changes.
  */
 export interface SessionSummary {
-  /** Registry name, e.g. "default" or "collie-demo". Client passes this back as `?session=`. */
+  /** Registry name, e.g. "default" or "ginger-demo". Client passes this back as `?session=`. */
   name: string;
   /** The session cfg.socketPath points at — all pre-multi-session behaviour maps to it. */
   isPrimary: boolean;
@@ -159,7 +159,7 @@ export interface SessionSummary {
  * bridge (or a response from before the feature existed) simply reads as "not enforced".
  */
 export interface DeviceAuth {
-  /** Whether per-device authorisation is enforced at all (COLLIE_DEVICE_HEADER is set). */
+  /** Whether per-device authorisation is enforced at all (GINGER_DEVICE_HEADER is set). */
   enforced: boolean;
   /** The opaque device identifier from the trusted header, or null if absent / feature off. */
   device: string | null;
@@ -216,7 +216,7 @@ export interface UpdateStatus {
   majorAvailable: string | null;
   /** GitHub release page for `majorAvailable`, or null when there is none. */
   majorUrl: string | null;
-  /** The running process is behind the on-disk bridge source — needs `systemctl --user restart collie`. */
+  /** The running process is behind the on-disk bridge source — needs `systemctl --user restart ginger`. */
   bridgeStale: boolean;
   /** When the upstream check last completed (epoch ms), or null if it hasn't run yet. */
   checkedAt: number | null;

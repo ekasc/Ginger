@@ -63,7 +63,7 @@ function ToolPart({ part, query }: { part: Extract<TranscriptPart, { kind: "tool
   const isError = result?.isError === true;
 
   return (
-    <div className="rounded-md border bg-muted/40">
+    <div className="tool-reveal rounded-md border bg-muted/40">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

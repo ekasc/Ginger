@@ -1,10 +1,33 @@
 # Changelog
 
-All notable changes to Collie are recorded here. The format follows
+# Changelog
+
+All notable changes to Ginger are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [Semantic Versioning](https://semver.org/). The newest `## [x.y.z]` heading **must** match the
 `version` in `herdr-plugin.toml`, `package.json`, and `web/package.json` (enforced by
 `scripts/check-version.sh`). See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
+
+Entries up to and including [0.32.0] are inherited from upstream
+[`AltanS/collie`](https://github.com/AltanS/collie), from which Ginger forked; they are kept here
+for continuity and credit to the original authors.
+
+## [Unreleased]
+
+### Changed
+
+- **The bridge runs on Node.js, not Bun.** Bun.serve became a Hono app served through
+  @hono/node-server, the Herdr socket client dials through node:net on every platform (the
+  short-write bookkeeping that existed for Bun's socket is gone with it), bun:sqlite became
+  better-sqlite3, Bun.TOML became smol-toml, and every Bun.file/Bun.write call site moved to
+  node:fs/promises. The request-body cap is enforced in-process (capBody) instead of by the
+  runtime. Toolchain: pnpm workspaces, Vitest replaces bun test, tsx runs the entrypoint.
+  Node >= 20 + pnpm are now the only hard dependencies.
+
+### Fixed
+
+- CLI scripts (push-keys, qr, push-test) no longer silently no-op under non-Bun runtimes:
+  entrypoint detection used import.meta.main, which only Bun defines.
 
 ## [0.32.0] - 2026-08-19
 
@@ -29,7 +52,7 @@ All notable changes to Collie are recorded here. The format follows
 
 ### Changed
 
-- In-code pointers name `DEPLOYMENT.md` now that variants B–E live there (cd2f1f8); `COLLIE_MULTI_SESSION` spelled `on`/`off` everywhere; `push-keys`/`push-test` listed in the Commands table (ee64069)
+- In-code pointers name `DEPLOYMENT.md` now that variants B–E live there (cd2f1f8); `GINGER_MULTI_SESSION` spelled `on`/`off` everywhere; `push-keys`/`push-test` listed in the Commands table (ee64069)
 
 ## [0.31.0] - 2026-08-18
 
@@ -37,7 +60,7 @@ All notable changes to Collie are recorded here. The format follows
 
 - **`push-keys` generates the VAPID keypair and writes it into the right `.env`** — Web Push setup is now three plugin actions (`push-keys` → `restart` → subscribe), no manual key wrangling (85f0454)
 - **"Tap to type" can be turned off** — a display setting stops the mirror volunteering the keyboard on a tap; on by default (357b86f)
-- **`COLLIE_AUDIT_CONTENT=none` keeps the audit trail and drops the bodies** — a fail-closed allowlist keeps action parameters legible while anything operator- or screen-originated redacts (#107, 5dda876, cdad445) — thanks @shuangwangnyc
+- **`GINGER_AUDIT_CONTENT=none` keeps the audit trail and drops the bodies** — a fail-closed allowlist keeps action parameters legible while anything operator- or screen-originated redacts (#107, 5dda876, cdad445) — thanks @shuangwangnyc
 - **Your own slash commands in the palette, declared in `commands.toml`** — on a pane your rows address they replace the shipped catalog (ADR 0018); `confirm = true` adds a two-tap; edits are live, no restart (#109, 35da673, 28bdf5a) — thanks @enieuwy
 
 ### Fixed
@@ -64,7 +87,7 @@ All notable changes to Collie are recorded here. The format follows
 
 ### Added
 
-- **The plan dialog's feedback row has a route from the phone.** Row 3/4 is a text input, not an option: Collie now models it, locks the other buttons while the terminal owns it, and sends feedback through the guarded choreography — digit, verified paste, bound Enter (#95, c0ce09e, 967e94d, 64de1d4) — thanks @navidkashani
+- **The plan dialog's feedback row has a route from the phone.** Row 3/4 is a text input, not an option: Ginger now models it, locks the other buttons while the terminal owns it, and sends feedback through the guarded choreography — digit, verified paste, bound Enter (#95, c0ce09e, 967e94d, 64de1d4) — thanks @navidkashani
 - **A pane is named by what its process says it is doing** — its OSC title, glyph-stripped and dropped when it only repeats the agent or project — so a project's herd stops reading as N identical rows (#100, 9dbc0fe) — thanks @praneetrohida
 
 ### Fixed
@@ -78,7 +101,7 @@ All notable changes to Collie are recorded here. The format follows
 ### Added
 
 - **omp gets a harness adapter (Tier 1)** — read-only blocks by construction, its own composer chrome stripped, a slash palette sourced from its captures — a reply stops confirming its pickers (#93, b98b90d) — thanks @qaz74107410
-- **Every `COLLIE_*_ROOT` (including `COLLIE_TRANSCRIPT_ROOT`) takes a comma-separated list**, so pane history works across multiple `CLAUDE_CONFIG_DIR` profiles (#92, b549101)
+- **Every `GINGER_*_ROOT` (including `GINGER_TRANSCRIPT_ROOT`) takes a comma-separated list**, so pane history works across multiple `CLAUDE_CONFIG_DIR` profiles (#92, b549101)
 - **`contrib/windows/`** — a community-maintained Task Scheduler lifecycle for Windows (#71, 8572e49) — thanks @Pimpmuckl
 
 ### Fixed
@@ -90,13 +113,13 @@ All notable changes to Collie are recorded here. The format follows
 
 ### Added
 
-- **`collie-ctl.sh qr` prints the tailnet URL as a scannable code**, so a phone doesn't have to type a MagicDNS name — opt-in as its own subcommand, since a PWA only needs the URL once. Corrects two defects in the renderer it uses: its filled glyph is a *light* module, so the compact output inverts on a light terminal, and its quiet zone is 1–2 modules where the spec asks 4 (#88, ff84538) — thanks @adrgarcha
+- **`ginger-ctl.sh qr` prints the tailnet URL as a scannable code**, so a phone doesn't have to type a MagicDNS name — opt-in as its own subcommand, since a PWA only needs the URL once. Corrects two defects in the renderer it uses: its filled glyph is a *light* module, so the compact output inverts on a light terminal, and its quiet zone is 1–2 modules where the spec asks 4 (#88, ff84538) — thanks @adrgarcha
 - **`start` and `status` say when this node's packet filter admits no peer**, instead of printing the tailnet URL under a green ✓ that no other device can open — the local probe only ever sees loopback, which never touches the filter. Best-effort and deliberately unsure: it speaks up only on a total deny, and stays silent whenever it can't tell (#87, 82bbe0e) — thanks @adrgarcha
 
 ### Fixed
 
 - **Idle Claude panes no longer scroll up and snap back on every poll** — the session-name sniffer read `recent`, which on a pane shorter than the read makes Herdr scroll a full-screen agent to reach the rows above it; it reads the visible grid now (#85, dab122e) — thanks @OowhitecatoO
-- **A lapsed session behind a redirecting identity proxy shows the Sign-in banner** rather than "can't reach Collie" — API requests now carry `X-Requested-With`, so a proxy answers 401 instead of a 302 that `fetch` follows into an opaque CORS failure with no status to classify (#86, 0dc852e) — thanks @ojulean
+- **A lapsed session behind a redirecting identity proxy shows the Sign-in banner** rather than "can't reach Ginger" — API requests now carry `X-Requested-With`, so a proxy answers 401 instead of a 302 that `fetch` follows into an opaque CORS failure with no status to classify (#86, 0dc852e) — thanks @ojulean
 
 ## [0.26.0] - 2026-08-10
 
@@ -168,13 +191,13 @@ All notable changes to Collie are recorded here. The format follows
 
 ### Fixed
 
-- **The idle lock no longer ambushes you on the way back in** — a hidden page never locks and returning to the foreground auto-resumes, so it can only appear when Collie is left open, visible and untouched (746ce87)
+- **The idle lock no longer ambushes you on the way back in** — a hidden page never locks and returning to the foreground auto-resumes, so it can only appear when Ginger is left open, visible and untouched (746ce87)
 - **A pause no longer eats an in-progress reply** — the cover sits over a still-mounted router instead of replacing it, so draft, scroll position and open sheets survive it (746ce87)
 - **Resuming shows the catch-up instead of handing back a frozen screen** — the cover holds through the refetch, badge swapped for the gallop, and releases when it settles (4ffce3c)
 
 ### Changed
 
-- **The lock screen is glass, marked, and honestly worded** — the herd stays legible underneath, the Collie mark says whose screen it is, and there's no lock glyph or "for safety": it gates nothing, and [ADR 0007](.adr/0007-the-idle-lock-is-a-pause-not-a-gate.md) records why (746ce87, 4ffce3c)
+- **The lock screen is glass, marked, and honestly worded** — the herd stays legible underneath, the Ginger mark says whose screen it is, and there's no lock glyph or "for safety": it gates nothing, and [ADR 0007](.adr/0007-the-idle-lock-is-a-pause-not-a-gate.md) records why (746ce87, 4ffce3c)
 - **`ARCHITECTURE.md` no longer lists the idle timeout as a security measure** — it never implemented one (746ce87)
 
 ## [0.23.2] - 2026-08-04
@@ -198,7 +221,7 @@ survive), after which `invoke update` works normally:
 
 ```bash
 herdr plugin install AltanS/collie --yes
-herdr plugin action invoke restart --plugin herdr.collie
+herdr plugin action invoke restart --plugin herdr.ginger
 ```
 
 Installs from a `git clone` + `herdr plugin link` were never affected — use `invoke update` as usual.
@@ -235,7 +258,7 @@ Installs from a `git clone` + `herdr plugin link` were never affected — use `i
 
 ### Added
 
-- **macOS supervises the bridge with launchd.** `start` installs a LaunchAgent (`~/Library/LaunchAgents/herdr.collie.plist`), so the bridge comes back at login and restarts on failure — the parity with the `systemd --user` unit that macOS never actually had (#55, #57, a0be73d) — thanks @darieldatoon
+- **macOS supervises the bridge with launchd.** `start` installs a LaunchAgent (`~/Library/LaunchAgents/herdr.ginger.plist`), so the bridge comes back at login and restarts on failure — the parity with the `systemd --user` unit that macOS never actually had (#55, #57, a0be73d) — thanks @darieldatoon
 - **The statusline strip shows every row of the run, in the agent's own colour.** Model, cwd, git branch and permission mode live on rows 2+ and were surfaced nowhere; the strip renders them stacked, in the mirror's colour space (#60, 61db7a5, ac3c62d)
 
 ### Fixed
@@ -279,7 +302,7 @@ top. Thank you: measured rather than estimated, with the reasoning written down 
 argued about again.
 
 ### Added
-- **Light and system themes.** Collie follows your phone's appearance by default; pin Light or Dark from **Settings → Appearance**. Per device, and documented under [Dark mode / light mode](./README.md#dark-mode--light-mode) (#41, 59bcfe1, df47112)
+- **Light and system themes.** Ginger follows your phone's appearance by default; pin Light or Dark from **Settings → Appearance**. Per device, and documented under [Dark mode / light mode](./README.md#dark-mode--light-mode) (#41, 59bcfe1, df47112)
 - ANSI slots 0–15 are now CSS variables (`--ansi-*`), so indexed terminal colour is defined in one place and reaches the mirror through both `31m` and `38;5;1` spellings (59bcfe1)
 - **The dashboard is triaged, not listed.** Needs you → Ready · unseen → Working → Recent; the first three are pinned, Recent sorts by when you last used each pane (#42, da4f44c)
 - **Ready · unseen** — agents that finished while you weren't looking. Opening one clears it, on every device (2f4d691)
@@ -296,7 +319,7 @@ argued about again.
 - In light, the page is a step off white with cards staying white, so the dashboard's hierarchy no longer rests on a single hairline — and the mirror's edge stops showing a seam (59bcfe1)
 - **Agent rows are titled `project · tab`, not "claude".** The pane's own name moves to the second line; the agent stays in the avatar (da4f44c)
 - Spaces moved BELOW every agent section — it's a navigator, not a work queue (da4f44c)
-- Only Collie's own reads count as seeing a pane; a Herdr focus at the desk does not — [ADR 0003](.adr/0003-one-shared-seen.md) (6786ca1)
+- Only Ginger's own reads count as seeing a pane; a Herdr focus at the desk does not — [ADR 0003](.adr/0003-one-shared-seen.md) (6786ca1)
 - MINOR, not MAJOR: pre-1.0, purely additive, no config or API break. Defaulting to your phone's appearance is the feature working as designed and Settings pins it either way; an older bridge reports no activity timestamps and simply renders the previous dashboard, minus the one section that would be empty
 
 ### Fixed
@@ -351,16 +374,16 @@ argued about again.
 ## [0.16.1] - 2026-07-27
 
 ### Fixed
-- `/api/config` is now gated like every other endpoint — it was the one route that skipped the same-origin check and `COLLIE_PUBLIC_HOSTS`, noted by @Optic00 in #32 (a54afd9)
+- `/api/config` is now gated like every other endpoint — it was the one route that skipped the same-origin check and `GINGER_PUBLIC_HOSTS`, noted by @Optic00 in #32 (a54afd9)
 
 ## [0.16.0] - 2026-07-27
 
 ### Added
 - Bring-your-own-tunnel deployment path documented as **Variant E** — NetBird, ZeroTier, Cloudflare Tunnel (6550041)
-- `scripts/collie-ctl.test.sh` — first lifecycle coverage for the control script, wired into the pre-push hook (a004449, 65889da)
+- `scripts/ginger-ctl.test.sh` — first lifecycle coverage for the control script, wired into the pre-push hook (a004449, 65889da)
 
 ### Fixed
-- `unserve`/`uninstall` no longer remove a `tailscale serve` mapping Collie didn't create, and `start` no longer replaces one (a004449, thanks @iamtimmy)
+- `unserve`/`uninstall` no longer remove a `tailscale serve` mapping Ginger didn't create, and `start` no longer replaces one (a004449, thanks @iamtimmy)
 - A front door that fails to publish no longer aborts `start` before the status banner (65889da)
 
 ## [0.15.0] - 2026-07-26
@@ -368,10 +391,10 @@ argued about again.
 ### Added
 - Pane conversation history read from the agent's own transcript — scroll back past the live mirror (77dff7c)
 - Windows support for the bridge: dials herdr's named pipe through `node:net`, one code path for both platforms (#25, #27) — thanks @mikebenner and @bwright2810 (dd6610d)
-- `COLLIE_HERDR_DIAL=auto|net|bun` forces the dialer; `net` exercises the Windows path on Linux/macOS (f662834)
+- `GINGER_HERDR_DIAL=auto|net|bun` forces the dialer; `net` exercises the Windows path on Linux/macOS (f662834)
 
 ### Changed
-- **Breaking, only if `COLLIE_DEVICE_HEADER` is set:** a request arriving *without* the device header is now read-only. It previously got full write access, which let any tailnet client reach the bridge's own URL and skip the proxy that injects the header. Front doors that inject it on every request are unaffected; direct loopback/MagicDNS access now needs the header sent by hand (#28) — thanks @Optic00 (8ed715d)
+- **Breaking, only if `GINGER_DEVICE_HEADER` is set:** a request arriving *without* the device header is now read-only. It previously got full write access, which let any tailnet client reach the bridge's own URL and skip the proxy that injects the header. Front doors that inject it on every request are unaffected; direct loopback/MagicDNS access now needs the header sent by hand (#28) — thanks @Optic00 (8ed715d)
 
 ### Fixed
 - A 401/403 no longer renders as an endless "reconnecting" banner — an access refusal now says so and offers Reload (#30) — thanks @Optic00 (7bdcbfb)
@@ -384,7 +407,7 @@ argued about again.
 ## [0.14.1] - 2026-07-22
 
 ### Fixed
-- `collie-ctl.sh self_dnsname` shelled out to `node`, which Collie never requires — now uses `bun` (#22) — thanks @jz-wilson (a61f3d1)
+- `ginger-ctl.sh self_dnsname` shelled out to `node`, which Ginger never requires — now uses `bun` (#22) — thanks @jz-wilson (a61f3d1)
 
 ## [0.14.0] - 2026-07-21
 
@@ -417,7 +440,7 @@ argued about again.
 - Tab rename + tab close (blast-radius confirm) via the same long-press sheet on tab chips (a9664b5, 37a470e)
 - Claude's own `/rename` session name surfaced on cards, headers, and the switcher (d22fdd7)
 - Read-only "Draft in terminal" preview with explicit Take over — the composer input is exclusively phone-owned (4b6f0ac, 10fa28d)
-- Self-update without the service worker: `X-Collie-Build` on polled responses, auto-reload or tap-to-update banner (8d13622)
+- Self-update without the service worker: `X-Ginger-Build` on polled responses, auto-reload or tap-to-update banner (8d13622)
 - Instant offline navigation — during a known outage, routes serve the last good snapshot instead of hanging on a dead fetch (b756edd)
 - Busy strip on genuinely hung loads: navigations >500ms, background polls >6s (e886541, 3bfaa1c, 06516c4)
 - `-dev` marker in the build stamp for non-release builds (3e785f4)
@@ -440,13 +463,13 @@ argued about again.
 ## [0.12.0] - 2026-07-17
 
 ### Added
-- `COLLIE_SKIP_SERVE=1` env var to disable tailscale serve entirely — bridge stays on loopback only, ideal for deployments behind a reverse proxy (Caddy, Nginx, etc.) — thanks @diogenesc (ad5833a)
-- `COLLIE_PUBLIC_URL` — `collie-ctl.sh status` banner shows your real reverse-proxy URL instead of a placeholder (4b043be)
-- Bridge startup warning when `COLLIE_TRUSTED_USER` is set under `COLLIE_SKIP_SERVE=1` — the identity gate is inert without tailscale serve injecting `Tailscale-User-Login`; use `COLLIE_DEVICE_HEADER` (4b043be)
+- `GINGER_SKIP_SERVE=1` env var to disable tailscale serve entirely — bridge stays on loopback only, ideal for deployments behind a reverse proxy (Caddy, Nginx, etc.) — thanks @diogenesc (ad5833a)
+- `GINGER_PUBLIC_URL` — `ginger-ctl.sh status` banner shows your real reverse-proxy URL instead of a placeholder (4b043be)
+- Bridge startup warning when `GINGER_TRUSTED_USER` is set under `GINGER_SKIP_SERVE=1` — the identity gate is inert without tailscale serve injecting `Tailscale-User-Login`; use `GINGER_DEVICE_HEADER` (4b043be)
 - README Variant C — reverse proxy as the only front door (no Tailscale), with Caddy example and required env (76019f7)
 
 ### Changed
-- `collie-ctl.sh unserve`/`uninstall` always attempt serve teardown, even under `COLLIE_SKIP_SERVE=1` — a stale mapping from before the flag flip would keep publishing the app (4b043be)
+- `ginger-ctl.sh unserve`/`uninstall` always attempt serve teardown, even under `GINGER_SKIP_SERVE=1` — a stale mapping from before the flag flip would keep publishing the app (4b043be)
 - Security posture docs: "tailscale serve is the sole ingress" → "exactly one hardened front door" (tailscale serve or a conforming reverse proxy) across README, ARCHITECTURE, CLAUDE.md (76019f7)
 
 ## [0.11.1] - 2026-07-16
@@ -475,7 +498,7 @@ argued about again.
 ## [0.10.3] - 2026-07-12
 
 ### Fixed
-- `collie-ctl.sh build` installs the root dependency tree (not just `web/`) before typechecking, so a fresh Herdr install no longer fails with TS2688 "Cannot find type definition file for 'bun'" (03f409f, #9)
+- `ginger-ctl.sh build` installs the root dependency tree (not just `web/`) before typechecking, so a fresh Herdr install no longer fails with TS2688 "Cannot find type definition file for 'bun'" (03f409f, #9)
 
 ## [0.10.2] - 2026-07-12
 
@@ -491,7 +514,7 @@ argued about again.
 ## [0.10.0] - 2026-07-10
 
 ### Added
-- Herdr session switcher: one bridge fronts every named herdr session — `?session=` on the API, `?s=` in the app, a sessions summary in the snapshot, per-session notification slots, and a `COLLIE_MULTI_SESSION` kill-switch (8fa1f20)
+- Herdr session switcher: one bridge fronts every named herdr session — `?session=` on the API, `?s=` in the app, a sessions summary in the snapshot, per-session notification slots, and a `GINGER_MULTI_SESSION` kill-switch (8fa1f20)
 - Space detail is a deep-linkable route (`/space/:spaceId`) with a working browser Back button, replacing the in-home drill-in state (0e5f9c8)
 - Terminal-draft recovery: a queued-then-recalled message stranded on the "❯" input line surfaces as a composer chip, with "Edit here" to clear the line and adopt the text cleanly (46dcf35)
 
@@ -499,8 +522,8 @@ argued about again.
 - Dashboard leads with "Needs you" — agents awaiting your input sit at the top, above the spaces overview (1d92592)
 - Dashboard, space, and settings scroll inside a viewport-clipped region instead of the whole document (2aa9272)
 - Session switcher and the session chip are dashboard-only, keeping the in-space and pane headers clean (bb0048d, ba56ba9)
-- Header polish: consistent compact height across the dashboard and inside a space, zinc-800 nav chrome, a ringed Collie mark, a smaller pane-header agent logo, and the keyboard-only quick-keys strip removed (6250e0c, 9da7195, 35db0e5, ba56ba9)
-- Security posture documents that `COLLIE_MULTI_SESSION` (default on) fronts every named session under the config root (fcb0b7d)
+- Header polish: consistent compact height across the dashboard and inside a space, zinc-800 nav chrome, a ringed Ginger mark, a smaller pane-header agent logo, and the keyboard-only quick-keys strip removed (6250e0c, 9da7195, 35db0e5, ba56ba9)
+- Security posture documents that `GINGER_MULTI_SESSION` (default on) fronts every named session under the config root (fcb0b7d)
 
 ### Fixed
 - Deep-linking a space that never existed shows "Space not found" rather than "Space closed" (fcb0b7d)
@@ -515,13 +538,13 @@ argued about again.
 ### Changed
 - Quick keys mimic a physical keyboard on both surfaces: Esc top-left, Tab below it, inverted-T arrows, Enter top-right; Keys sheet gains a full-width spacebar (2f70662)
 - Attach image lives in the reply row (usable without the phone keyboard open); digits leave the inline strip — the 123 tab remains (2f70662)
-- Header collie logo is transparent like the gallop sprite — removed favicon.svg's baked-in gray backing rect (3f05da8)
+- Header ginger logo is transparent like the gallop sprite — removed favicon.svg's baked-in gray backing rect (3f05da8)
 
 ## [0.8.0] - 2026-07-07
 
 ### Added
 - Poll herdr 0.7.2's `session.snapshot` — one RPC per tick instead of three list calls; permanent fallback to the list trio on older servers (5687bbf)
-- Event-poked polling: `events.subscribe` stream triggers immediate debounced re-polls; interval relaxes to `COLLIE_POLL_IDLE_MS` (default 12s) while the stream is healthy (5687bbf)
+- Event-poked polling: `events.subscribe` stream triggers immediate debounced re-polls; interval relaxes to `GINGER_POLL_IDLE_MS` (default 12s) while the stream is healthy (5687bbf)
 
 ### Changed
 - HERDR_API.md re-verified against herdr 0.7.2 / protocol 16; terminal observe/control filed under ARCHITECTURE.md Future ideas (aad94b3)
@@ -532,21 +555,21 @@ argued about again.
 - Notification type prefs: Settings "Notify when" toggles per agent status, bridge-wide; default pushes only "Needs input" (blocked) — "Finished" (done) is off (98cf5d2)
 
 ### Changed
-- Push sends carry a `collie-herd` topic + 6h TTL: an offline device now gets one current summary on reconnect instead of replaying every queued update (98cf5d2)
+- Push sends carry a `ginger-herd` topic + 6h TTL: an offline device now gets one current summary on reconnect instead of replaying every queued update (98cf5d2)
 - Disabling a notification kind retracts its pending/outstanding alerts immediately (98cf5d2)
 
 ## [0.6.0] - 2026-07-06
 
 ### Added
-- First-paint PWA splash: the galloping collie shows before React mounts (299f632)
+- First-paint PWA splash: the galloping ginger shows before React mounts (299f632)
 - Keys sheet: `Ctrl` modifier + visible key queue — compose chords/sequences, review, Send as one call; dialer-size digits on a `123` tab (515f795)
 
 ### Changed
-- Header Collie mark matches the agent logo (2rem, aligned across screens); Find lives in the composer View row; placeholder is just "Type a reply…" (11385ee)
+- Header Ginger mark matches the agent logo (2rem, aligned across screens); Find lives in the composer View row; placeholder is just "Type a reply…" (11385ee)
 
 ### Fixed
 - Option taps no longer pop the phone keyboard or steal the note editor's focus (11385ee)
-- Stalled connections no longer zombify the app: fetch timeouts (10s/20s/60s), polls supersede a wedged revalidation at 12s, and the collie gallops within 2.5s of a stalled load or pane-tap navigation (e6ad939)
+- Stalled connections no longer zombify the app: fetch timeouts (10s/20s/60s), polls supersede a wedged revalidation at 12s, and the ginger gallops within 2.5s of a stalled load or pane-tap navigation (e6ad939)
 
 ## [0.5.0] - 2026-07-05
 
@@ -607,7 +630,7 @@ argued about again.
   round-trip: every tap is a single race-guarded keystroke re-derived against a fresh read; the TUI
   stays the source of truth. Choreography + fixtures documented in
   `web/src/lib/grammar/WIZARD_NOTES.md`.
-- **Galloping Collie loader.** The mascot now doubles as the app's activity indicator: a 6-frame
+- **Galloping Ginger loader.** The mascot now doubles as the app's activity indicator: a 6-frame
   gallop sprite (`web/public/dog-gallop.png`, a 768×128 transparent strip) stepped through with a
   pure-CSS `steps(6)` animation (no JS timers). At rest it's the familiar static app icon
   (`favicon.svg`); it springs into the gallop on the boot splash while the first snapshot loads and
@@ -616,14 +639,14 @@ argued about again.
   first-pass art to be replaced with higher-quality frames.
 
 ### Changed
-- **One consistent top-left mark on every screen.** The Collie is now the brand + home button +
-  connection loader in a single shared `CollieHome` component, rendered identically on the dashboard
+- **One consistent top-left mark on every screen.** The Ginger is now the brand + home button +
+  connection loader in a single shared `GingerHome` component, rendered identically on the dashboard
   and inside a pane — so the header's top-left always means the same thing (previously a "stacks"
-  icon inside a pane vs. the Collie logo on the dashboard). Inside a pane the Collie gallops on
+  icon inside a pane vs. the Ginger logo on the dashboard). Inside a pane the Ginger gallops on
   reconnect from the same global connection state as the dashboard (shared `isConnecting` predicate).
 
 ### Removed
-- **The pane's Nav-hub drawer** (the left "stacks" drawer). It was redundant now that the Collie
+- **The pane's Nav-hub drawer** (the left "stacks" drawer). It was redundant now that the Ginger
   handles Home, the swipe-up switcher already covers pane switching/closing, and the breadcrumb
   covers cross-space jumps — removed along with its `SpaceList` component. The swipe-up switcher now
   appears whenever a pane is open, so even the last pane stays closable.
@@ -664,16 +687,16 @@ tree; everything they found was verified, fixed, and the top feature gaps were b
 - **Audit log.** Every write action (reply, keys, upload, tab/workspace create, pane close) appends
   a single JSONL line — timestamp, action, pane, device, truncated params — to
   `<state-dir>/audit.log` (mode 0600). Audit failures never block the action itself.
-- `COLLIE_PUBLIC_HOSTS` env var — an explicit Host-header allowlist. When set, requests addressed
+- `GINGER_PUBLIC_HOSTS` env var — an explicit Host-header allowlist. When set, requests addressed
   to any other Host are rejected before origin logic, defeating DNS rebinding. Strongly
-  recommended (set it to your MagicDNS name); effectively mandatory with `COLLIE_SERVE_MODE=http`.
-- Startup warnings when `COLLIE_TRUSTED_USER` or `COLLIE_PUBLIC_HOSTS` is unset — parity with the
+  recommended (set it to your MagicDNS name); effectively mandatory with `GINGER_SERVE_MODE=http`.
+- Startup warnings when `GINGER_TRUSTED_USER` or `GINGER_PUBLIC_HOSTS` is unset — parity with the
   existing bind/allowlist warnings, since an empty trusted-user means any tailnet device has write
   access.
 - Uploaded images are now swept after 48h (was: kept forever).
 
 ### Changed
-- **Builds are gated.** `bun run build` (root) and `collie-ctl.sh build` now typecheck bridge and
+- **Builds are gated.** `bun run build` (root) and `ginger-ctl.sh build` now typecheck bridge and
   web before building, and build into `dist-staging` with an atomic swap — a failed build can no
   longer leave an empty `web/dist` serving 503s. The pre-push hook typechecks both sides too
   (`SKIP_TYPECHECK=1` to bypass once). Root tsconfig now enforces `noUnusedLocals/Parameters`.
@@ -725,11 +748,11 @@ tree; everything they found was verified, fixed, and the top feature gaps were b
 
 ### Changed
 - **Smarter push notifications.** A blocked/done alert is no longer fire-and-forget. Each one now
-  waits a short **debounce window** (`COLLIE_NOTIFY_DELAY_MS`, default 30s) before it sends; an agent
+  waits a short **debounce window** (`GINGER_NOTIFY_DELAY_MS`, default 30s) before it sends; an agent
   you clear at your desk within that window never reaches your phone. Alerts that *do* fire are
   **retracted** automatically once the agent resolves (or its pane closes), so handled work stops
   piling up on your lock screen. The service worker also **suppresses** the system notification when a
-  Collie tab is already open and visible (the in-app status surfaces it instead).
+  Ginger tab is already open and visible (the in-app status surfaces it instead).
 - **Coalesced into one notification.** The whole herd shares a single notification slot: one agent
   shows the named, deep-linked alert; several collapse into a *"N agents need you"* digest (tap → the
   triage home) that updates in place as agents come and go, instead of stacking N separate alerts.
@@ -739,14 +762,14 @@ tree; everything they found was verified, fixed, and the top feature gaps were b
   resume early. Server-enforced and self-expiring, so it quiets every device — and it clears whatever
   is already on the lock screen the moment you snooze. The current deadline rides the snapshot, so it
   stays in sync across devices.
-- `COLLIE_NOTIFY_DELAY_MS` env var — the push debounce window in ms (default `30000`; `0` notifies on
+- `GINGER_NOTIFY_DELAY_MS` env var — the push debounce window in ms (default `30000`; `0` notifies on
   the next tick with no debounce).
 - `POST /api/notifications/snooze` — set/clear the global snooze (`{ snoozedUntil: number | null }`);
   the active deadline is reported on the snapshot as `notifications.snoozedUntil`.
 
 ## [0.1.0] - 2026-06-30
 
-Initial public release of **Collie** — a phone web UI to monitor and reply to your Herdr agent
+Initial public release of **Ginger** — a phone web UI to monitor and reply to your Herdr agent
 herd over Tailscale.
 
 ### Added
@@ -759,12 +782,12 @@ herd over Tailscale.
   gzip + `ETag`/`304`) plus reply / keys / upload endpoints, and space/tab/pane management (create
   shell panes, switch, kill) through a unified nav hub.
 - **Runs as a `systemd --user` service** supervised independently of Herdr, with a `tailscale serve`
-  launcher (`scripts/collie-ctl.sh`) and a thin Herdr plugin (`herdr.collie`) exposing
+  launcher (`scripts/ginger-ctl.sh`) and a thin Herdr plugin (`herdr.ginger`) exposing
   start / stop / restart / status / url / version / update / uninstall actions. One-command update
   (pull → rebuild → restart → re-link) for the linked checkout.
 - **Optional Web Push (VAPID) notifications** when an agent needs you, with a custom service-worker
   push handler that renders the real message and deep-links the tap to the agent's pane.
 - **Security posture:** loopback-only bind, `tailscale serve` as the sole ingress (never `funnel`),
-  a same-origin gate, an optional `COLLIE_TRUSTED_USER` identity check, optional per-device
+  a same-origin gate, an optional `GINGER_TRUSTED_USER` identity check, optional per-device
   authorisation via a trusted upstream header, a strict CSP, and terminal output rendered as React
   text nodes (the XSS boundary).

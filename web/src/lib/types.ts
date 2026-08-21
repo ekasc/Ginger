@@ -62,7 +62,7 @@ export interface AgentView {
    */
   lastActiveAt?: number;
   /**
-   * Epoch ms you last opened or drove this pane through Collie. Absent as above.
+   * Epoch ms you last opened or drove this pane through Ginger. Absent as above.
    *
    * There is no "seen" flag anywhere: a `done` agent is unseen precisely when
    * `lastActiveAt > lastSeenAt`, so opening the pane clears it by construction.
@@ -135,7 +135,7 @@ export function isReadOnly(device: DeviceAuth | undefined): boolean {
  * `reachable: false` with zeroed counts and renders greyed-out, non-clickable in the switcher.
  */
 export interface SessionSummary {
-  /** Registry name, e.g. "default", "collie-demo". */
+  /** Registry name, e.g. "default", "ginger-demo". */
   name: string;
   /** The `cfg.socketPath` session — all no-`?s=` requests map to it. */
   isPrimary: boolean;
@@ -148,7 +148,7 @@ export interface SessionSummary {
 }
 
 /**
- * Version / upgrade status for the running Collie (mirrors UpdateInfo in bridge/types.ts). Optional
+ * Version / upgrade status for the running Ginger (mirrors UpdateInfo in bridge/types.ts). Optional
  * on the snapshot — an older bridge omits it entirely, which the client treats as "no info" (the
  * update banner renders nothing). `latest` is null when the newest upstream release isn't known.
  */
@@ -324,7 +324,7 @@ export interface NotifyPrefs {
   blocked: boolean;
   /** Push when an agent finishes its task. Default off. */
   done: boolean;
-  /** Push when a new Collie version is available (a restart or upgrade is waiting). Default on. */
+  /** Push when a new Ginger version is available (a restart or upgrade is waiting). Default on. */
   updates: boolean;
 }
 

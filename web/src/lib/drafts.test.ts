@@ -4,7 +4,7 @@ import { clearDraft, fitsDraftStore, loadDraft, pruneDrafts, saveDraft, __resetD
 // tab mid-composition, so the cases below pin the three things that would silently lose one: the
 // round trip, the empty-means-delete rule, and every storage failure mode staying non-fatal.
 
-const KEY = "collie:draft:default:w1:p1";
+const KEY = "ginger:draft:default:w1:p1";
 
 beforeEach(() => {
   localStorage.clear();
@@ -99,14 +99,14 @@ describe("drafts", () => {
     const old = Date.now() - 49 * 60 * 60 * 1000;
     localStorage.setItem(KEY, JSON.stringify({ text: "ancient", at: old }));
     localStorage.setItem(
-      "collie:draft:default:w1:p2",
+      "ginger:draft:default:w1:p2",
       JSON.stringify({ text: "fresh", at: Date.now() }),
     );
-    localStorage.setItem("collie:haptics:v1", "1"); // an unrelated key must survive
+    localStorage.setItem("ginger:haptics:v1", "1"); // an unrelated key must survive
     pruneDrafts();
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(loadDraft(undefined, "w1:p2")).toBe("fresh");
-    expect(localStorage.getItem("collie:haptics:v1")).toBe("1");
+    expect(localStorage.getItem("ginger:haptics:v1")).toBe("1");
   });
 
   it("does not resurface an expired draft even before a prune runs", () => {

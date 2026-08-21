@@ -26,7 +26,7 @@ import { checkForUpdate } from "@/lib/pwa";
 //      once the hold clears.
 
 // sessionStorage key: keyed by build id so a genuinely newer build gets its own fresh guard.
-const reloadedKey = (id: string): string => `collie:auto-reloaded-for=${id}`;
+const reloadedKey = (id: string): string => `ginger:auto-reloaded-for=${id}`;
 
 // Injectable update trigger — the default is the same path the footer button uses (checkForUpdate,
 // which reloads onto the fresh bundle on both SW and no-SW origins). Tests swap in a spy (jsdom's

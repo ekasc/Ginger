@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -10,14 +10,14 @@ import { extractClaudeSessionName } from "./state-engine.ts";
 // decorative rule elsewhere in the output. We exercise it against the real pane fixtures the web tests
 // use, ANSI-stripped to mirror the plain "text" read the bridge actually performs.
 
-const FIXTURES = join(import.meta.dir, "..", "web", "src", "fixtures", "panes");
+const FIXTURES = join(import.meta.dirname, "..", "web", "src", "fixtures", "panes");
 const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
 const fixture = (name: string) => stripAnsi(readFileSync(join(FIXTURES, `${name}.txt`), "utf8"));
 
 describe("extractClaudeSessionName — named sessions", () => {
   test("reads the name embedded in the rule above the ❯ prompt (fixture)", () => {
-    // claude--working.txt was captured with a renamed session ("collie upgrades").
-    expect(extractClaudeSessionName(fixture("claude--working"))).toBe("collie upgrades");
+    // claude--working.txt was captured with a renamed session ("ginger upgrades").
+    expect(extractClaudeSessionName(fixture("claude--working"))).toBe("ginger upgrades");
   });
 
   test("reads a hyphenated name from the live 'text' render (CRLF-agnostic, varied width)", () => {

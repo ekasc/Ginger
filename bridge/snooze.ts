@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Config } from "./config.ts";
 
@@ -21,7 +21,7 @@ export class Snooze {
 
   async load(): Promise<void> {
     try {
-      const raw = (await Bun.file(this.file).json()) as { mutedUntil?: unknown };
+      const raw = (await JSON.parse(await readFile(this.file, "utf8"))) as { mutedUntil?: unknown };
       this.mutedUntil = typeof raw.mutedUntil === "number" ? raw.mutedUntil : null;
     } catch {
       /* none saved yet */

@@ -1,14 +1,30 @@
 // Render a URL as a QR code in the terminal, so a phone can scan its way onto the bridge instead of
-// typing a MagicDNS name on a phone keyboard. Called only by `collie-ctl.sh qr`, which decides WHICH
-// url (the tailnet front door, or COLLIE_PUBLIC_URL under DEPLOYMENT.md's Variant C/E) and whether it's worth one.
+// typing a MagicDNS name on a phone keyboard. Called only by `ginger-ctl.sh qr`, which decides WHICH
+// url (the tailnet front door, or GINGER_PUBLIC_URL under DEPLOYMENT.md's Variant C/E) and whether it's worth one.
 //
 // A plain dependency, NOT an optional one like web-push (bridge/push.ts). The distinction is which
 // contract it belongs to: push is optional at RUNTIME (no VAPID keys, no push, bridge unaffected),
 // whereas this is a first-class subcommand whose own test suite gates every push. Declaring it
-// optional while `bun run test` can't pass without it would be two contracts disagreeing. The import
-// is still guarded, because a checkout that hasn't run `bun install` yet should hear why rather than
+// optional while `pnpm test` cannot pass without it would be two contracts disagreeing. The import
+// is still guarded, because a checkout that has not run `pnpm install` yet should hear why rather than
 // eat a module-resolution stack trace.
 type QrModule = typeof import("qrcode-terminal");
+import { pathToFileURL } from "node:url";
+
+/**
+ * "Was this file the process entrypoint?" — Bun exposes import.meta.main; Node does not. Compare
+ * the module URL against argv[1], which tsx/node set to the executed script's real path.
+ */
+function isMain(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return import.meta.url === pathToFileURL(entry).href;
+  } catch {
+    return false;
+  }
+}
+
 
 // A QR is a promise that scanning it gets you somewhere, so refuse what wouldn't survive the round
 // trip rather than drawing a code that resolves to nothing. Well above any real tailnet URL — it's a
@@ -31,7 +47,7 @@ const MAX_URL_LEN = 512;
 //     scrolled-up prompt it doesn't. We pad it out ourselves.
 // Emitted unconditionally, including when stdout is a pipe or a file — deliberately, and this is the
 // line that would change. The usual `isTTY` gate is wrong here because the colour is not decoration:
-// it IS the polarity fix, so stripping it hands `collie-ctl.sh qr | less -R` (or any capture you then
+// it IS the polarity fix, so stripping it hands `ginger-ctl.sh qr | less -R` (or any capture you then
 // scan from) exactly the inverted code this renderer exists to prevent. Raw escapes in a redirect are
 // the lesser problem, and the URL is printed as plain text below the code for anyone piping it.
 const SGR_QR = "\x1b[97;40m"; // bright white foreground, black background
@@ -61,7 +77,7 @@ export async function renderQr(url: string): Promise<string> {
   try {
     qrcode = (await import("qrcode-terminal")).default as unknown as QrModule;
   } catch {
-    throw new Error("qrcode-terminal isn't installed — run 'bun install' in the plugin root");
+    throw new Error("qrcode-terminal isn't installed — run 'pnpm install' in the plugin root");
   }
   const code = await new Promise<string>((resolve) =>
     qrcode.generate(url, { small: true }, (out: string) => resolve(out)),
@@ -69,7 +85,7 @@ export async function renderQr(url: string): Promise<string> {
   return colourAndPad(code);
 }
 
-if (import.meta.main) {
+if (isMain()) {
   const url = process.argv[2];
   if (!url) {
     console.error("usage: qr.ts <url>");

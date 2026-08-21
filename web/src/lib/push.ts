@@ -15,9 +15,9 @@ import type { BridgeConfig } from "@/lib/types";
 // and the old one are the same phone, so it says so: `replaces` on the subscribe body, remembered
 // here across reloads.
 
-const PREF_KEY = "collie:push-disabled";
+const PREF_KEY = "ginger:push-disabled";
 /** The endpoint this device last registered with the bridge, so the next one can supersede it. */
-const ENDPOINT_KEY = "collie:push-endpoint";
+const ENDPOINT_KEY = "ginger:push-endpoint";
 
 export type PushAvailability =
   | "unsupported" // browser lacks service worker / Push API

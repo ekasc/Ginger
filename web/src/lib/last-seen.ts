@@ -27,8 +27,8 @@
 
 import type { SnapshotResponse } from "@/lib/types";
 
-const SNAPSHOT_PREFIX = "collie:last-snapshot:";
-const PANE_PREFIX = "collie:last-pane:";
+const SNAPSHOT_PREFIX = "ginger:last-snapshot:";
+const PANE_PREFIX = "ginger:last-pane:";
 
 /**
  * How many panes keep a cached mirror. A phone views one pane at a time, and sessionStorage is a

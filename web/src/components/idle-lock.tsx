@@ -11,7 +11,7 @@ import { DogGallop } from "@/components/dog-gallop";
 // trade is that an unattended screen no longer hides agent output; that's accepted, because the
 // device's own screen lock is the thing that was ever going to handle shoulder-surfing.
 //
-// It leads with the Collie mark for a plain reason: this is the one screen in the app with no header,
+// It leads with the Ginger mark for a plain reason: this is the one screen in the app with no header,
 // no herd chrome and no nav, so without the badge a full-viewport panel is unattributable — it could
 // be any app that happened to be open. The mark is the STATIC app icon, never <DogGallop/>: that
 // sprite's rest frame is a full-stretch mid-stride pose that reads as "frozen mid-run", and this
@@ -31,26 +31,26 @@ export function IdleLock({ onUnlock, catchingUp = false }: IdleLockProps) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Collie paused"
+      aria-label="Ginger paused"
       className="fixed inset-0 z-50 flex items-center justify-center bg-background/40 px-6 backdrop-blur-[3px]"
     >
       {/* The panel carries its own, heavier blur so the copy stays readable over arbitrary pane text,
           while the scrim above keeps the herd recognisable behind it. */}
       <div className="flex flex-col items-center gap-6 rounded-3xl border border-border/60 bg-card/70 px-8 py-10 text-center shadow-2xl ring-1 ring-white/10 backdrop-blur-2xl">
         <div className="flex flex-col items-center gap-3">
-          {/* Same ringed badge the header uses, scaled up — the collie art is transparent, so the ring
+          {/* Same ringed badge the header uses, scaled up — the ginger art is transparent, so the ring
               is what makes it read as a deliberate mark rather than a floating sticker. */}
           <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-zinc-500/40 ring-1 ring-[whitesmoke]/60">
             {catchingUp ? (
-              // Same box, gallop swapped in for the static mark — exactly how CollieHome renders the
+              // Same box, gallop swapped in for the static mark — exactly how GingerHome renders the
               // header mark when the connection is working, so "the dog is running" means one thing
-              // everywhere: Collie is fetching.
+              // everywhere: Ginger is fetching.
               <DogGallop running size="4rem" label="Catching up" />
             ) : (
               <img src="/favicon.svg" alt="" className="size-16" />
             )}
           </span>
-          <span className="text-lg font-semibold tracking-tight">Collie</span>
+          <span className="text-lg font-semibold tracking-tight">Ginger</span>
         </div>
         {catchingUp ? (
           <div className="space-y-1">

@@ -61,7 +61,7 @@ export function RootLayout() {
   // active route fills the rest (each route root is `min-h-0 flex-1`). This is what keeps a banner
   // from covering the route's sticky header — it reserves real space instead of overlaying.
   return (
-    <div className="flex h-[100dvh] flex-col">
+    <div className="flex h-[100dvh] flex-col overflow-hidden overscroll-none">
       {/* API-observed self-update: mounted unconditionally so its controller runs (and can
           auto-update) for the app's lifetime; renders the slim "tap to update" row only when a fresh
           build is confirmed but auto-update is held off (unsent work) or already spent. */}
@@ -88,7 +88,7 @@ export function RootLayout() {
 // on "Connecting to the herd…" indefinitely, with no way to retry. So once we've been stuck here for
 // CONNECTION_LOST_MS (the same wall-clock threshold as the in-app prompt — `connecting` is trivially
 // true the whole time we're mounted), the splash escalates to an honest, actionable "Not connected"
-// state: the dog rests, the copy says we can't reach Collie, and a Retry re-runs the loaders from
+// state: the dog rests, the copy says we can't reach Ginger, and a Retry re-runs the loaders from
 // scratch (a full reload clears most transient failures). Below the threshold it's unchanged.
 export function BootSplash() {
   const stuck = useConnectionLost(true);
@@ -108,7 +108,7 @@ export function BootSplash() {
       <img src="/favicon.svg" alt="" className="size-16 opacity-40 grayscale" />
       <p className="font-medium text-foreground">Not connected</p>
       <p className="max-w-xs text-sm text-muted-foreground">
-        Can&rsquo;t reach Collie — check your connection to the host, then try again.
+        Can&rsquo;t reach Ginger — check your connection to the host, then try again.
       </p>
       <button
         type="button"

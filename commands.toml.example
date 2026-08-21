@@ -1,5 +1,5 @@
-# Your own rows for Collie's Agent-commands palette. Copy to your plugin config dir, next to `.env`:
-#   cp commands.toml.example "$(herdr plugin config-dir herdr.collie)/commands.toml"
+# Your own rows for Ginger's Agent-commands palette. Copy to your plugin config dir, next to `.env`:
+#   cp commands.toml.example "$(herdr plugin config-dir herdr.ginger)/commands.toml"
 #
 # On a pane your rows address, YOUR rows are the whole palette — the shipped catalog is replaced,
 # not merged into (ADR 0018). A pane none of them address keeps its catalog untouched, and this file
@@ -10,7 +10,7 @@
 # Fields: `command` (required, leading slash; a space after it is an arg hint, and tapping the row
 # then puts "/cmd " in the composer to finish instead of sending), `description`, `scope` (a herdr
 # agent name — omit it and the row addresses every pane), `confirm` (two-tap before it fires).
-# These strings are served to every browser that can read this Collie: labels, not secrets.
+# These strings are served to every browser that can read this Ginger: labels, not secrets.
 
 # A row scoped to one agent — omp's /fork-in-herdr is registered by a plugin, so no shipped catalog
 # can carry it.
@@ -19,7 +19,7 @@
 # command = "/fork-in-herdr"
 # description = "Fork this conversation into a new herdr tab"
 
-# No scope: every pane, including agents Collie ships no catalog for.
+# No scope: every pane, including agents Ginger ships no catalog for.
 # [[commands]]
 # command = "/standup"
 # description = "Post today's standup, then wait for review"

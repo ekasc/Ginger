@@ -12,7 +12,7 @@
 // AND a try/catch, because Safari private mode throws on setItem rather than reporting quota. A
 // draft is never important enough to break a render or a send.
 
-const PREFIX = "collie:draft:";
+const PREFIX = "ginger:draft:";
 
 /** Drafts older than this are pruned on first use — an ancient half-thought must never resurface. */
 const MAX_AGE_MS = 48 * 60 * 60 * 1000;

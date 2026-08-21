@@ -1,0 +1,13 @@
+packages:
+  - web
+
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  msw: true
+
+# Supply-chain cooldown, pnpm equivalent of the old bunfig.toml setting: a dependency version must
+# have been on the registry for at least this long before we will install it — the window in which a
+# compromised release is typically caught and unpublished.
+minimumReleaseAge: 10080 # 7 days, in minutes (pnpm unit)
+

@@ -24,7 +24,7 @@ export interface DashPrefs {
   recentDir: RecentDir;
 }
 
-const STORAGE_KEY = "collie:dash-prefs:v1";
+const STORAGE_KEY = "ginger:dash-prefs:v1";
 
 /** Above this many rows, an un-chosen foldable section starts collapsed. */
 export const COLLAPSE_THRESHOLD = 8;

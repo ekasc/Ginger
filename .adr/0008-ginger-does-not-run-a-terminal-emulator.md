@@ -1,4 +1,4 @@
-# 0008 — Collie does not run a terminal emulator
+# 0008 — Ginger does not run a terminal emulator
 
 Status: **Accepted** (2026-08-04)
 
@@ -18,7 +18,7 @@ The answer is that the boundary was never the strongest objection. Three others 
 
 `pane.read` does not return a byte stream. It returns **Herdr's rendered grid** — the screen as it
 currently looks, one line per visual row at the pane's real width, with SGR reattached. Cursor motion,
-screen clears and scroll regions have all been *applied* by the time Collie sees anything, which is
+screen clears and scroll regions have all been *applied* by the time Ginger sees anything, which is
 precisely why an SGR-only parser has been sufficient for a year.
 
 Two measurements in [`HERDR_API.md`](../HERDR_API.md) show this directly rather than by assertion: an
@@ -42,7 +42,7 @@ documented root cause, and they do not point where the proposal points:
 | #50 / #51 — dialogs fall through to the raw mirror | A wrapped option label; a shape no grammar had a rule for | No — inference over content |
 | #23 — pane stuck narrow | Herdr applies pane geometry only while a desktop client is attached (upstream `herdr#1709`) | No — server-side PTY |
 
-Every one is either geometry Collie does not own or a question about meaning. A TUI paints cells; it
+Every one is either geometry Ginger does not own or a question about meaning. A TUI paints cells; it
 does not paint structure. *Which rows are the input box* is not more answerable from a
 better-rendered grid, because the grid never contained the answer.
 
@@ -73,15 +73,15 @@ Two things. Neither requires an emulator to obtain.
 - **Cursor position** — the one signal the snapshot genuinely lacks, and the real prize.
   [ADR 0004](./0004-the-statusline-run-is-bounded.md) says in its own revisit clause that *established*
   box liveness would retire both the statusline bound and the scrollback-echo limitation it cannot
-  fix. But an emulator is an extravagant way to acquire one field. Herdr has accepted two Collie
+  fix. But an emulator is an extravagant way to acquire one field. Herdr has accepted two Ginger
   issues already (`herdr#1709`, `herdr#2250`); an accepted upstream field lands cursor **inside** the
   existing contract, with no second renderer and no corpus migration.
 
 ### `control` is worse than not using it, and `observe` is unprobed
 
 `control` accepts `terminal.resize` against the **shared** PTY and arbitrates with
-one-controller-at-a-time semantics plus `--takeover`. Adopting it means Collie fights the person at
-the desk, and "fixes" #23 for the phone by breaking the desktop. Collie already has every write path
+one-controller-at-a-time semantics plus `--takeover`. Adopting it means Ginger fights the person at
+the desk, and "fixes" #23 for the phone by breaking the desktop. Ginger already has every write path
 it needs on the socket — `send_text` and `send_keys`, one-shot and stateless.
 
 And `HERDR_API.md` verifies **nothing** about `observe`/`control`: not the frame format, not whether
@@ -92,7 +92,7 @@ plausible theory.
 
 ## Decision
 
-**Collie does not run a terminal emulator — not in the browser, not in the bridge. The mirror renders
+**Ginger does not run a terminal emulator — not in the browser, not in the bridge. The mirror renders
 the rows Herdr already rendered, and the client contract stays `StyledLine[]`.**
 
 - **Client-side emulation (xterm.js and its relatives) is refused outright**, and not only on the XSS
@@ -110,7 +110,7 @@ the rows Herdr already rendered, and the client contract stays `StyledLine[]`.**
 ## Consequences
 
 - **The mirror is exactly as faithful as Herdr's own render, and no more.** Where that render is wrong
-  for a phone — #23's frozen geometry — Collie is wrong with it, and the fix is upstream. Accepted.
+  for a phone — #23's frozen geometry — Ginger is wrong with it, and the fix is upstream. Accepted.
 - **Dialogs will keep falling through to the raw mirror** when no grammar recognises them. Fall-through
   is the safe direction (real text, nothing wrongly tappable), and the capability ladder is built for
   the gap to be closed by a grammar — usually a contributor's, which is how #51 and #61 arrived.
@@ -118,7 +118,7 @@ the rows Herdr already rendered, and the client contract stays `StyledLine[]`.**
   closed by inference, and this decision declines to close it by re-rendering.
 - **The fixture corpus stays deliberately coupled to `pane.read` output.** That coupling is now a
   decision rather than an accident, and anything that would break it inherits the cost of re-capturing.
-- **Herdr's `[theme]` and its own UI stay irrelevant to what Collie draws** — unchanged by this, but
+- **Herdr's `[theme]` and its own UI stay irrelevant to what Ginger draws** — unchanged by this, but
   worth restating, since "use a real emulator" is sometimes proposed as the way to match the desktop's
   colours. It would not; see [ADR 0002](./0002-invert-the-light-terminal-mirror.md).
 

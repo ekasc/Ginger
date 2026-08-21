@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { parse as tomlParse } from "smol-toml";
+
+import { describe, expect, test } from "vitest";
 
 import { createOperatorKeys, normalizeChord, validateOperatorKeys } from "./operator-keys.ts";
 import type { OperatorFileIo } from "./operator-file.ts";
@@ -11,7 +13,7 @@ const quiet = () => {};
 
 /** Parse a TOML source the way the reader does, then validate it — the whole grammar in one call. */
 function rows(toml: string) {
-  return validateOperatorKeys(Bun.TOML.parse(toml), quiet);
+  return validateOperatorKeys(tomlParse(toml), quiet);
 }
 
 describe("normalizeChord", () => {

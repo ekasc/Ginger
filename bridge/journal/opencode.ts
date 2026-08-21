@@ -36,7 +36,7 @@
 // messages and parts, and the herdr plugin already refuses to report a parentID-carrying session. The
 // ref is therefore always a root session, and the subagent rows are simply never queried.
 
-import { Database } from "bun:sqlite";
+import Database from "better-sqlite3";
 import { join } from "node:path";
 
 import { containedRealpath, MAX_TRANSCRIPT_BYTES, rootList } from "./files.ts";
@@ -85,11 +85,25 @@ export function splitOpencodeKey(key: string): { dbPath: string; sessionId: stri
   return isOpencodeSessionId(sessionId) ? { dbPath, sessionId } : null;
 }
 
+/**
+ * Typed single-row / multi-row helpers over better-sqlite3's untyped prepare(). Bun's sqlite
+ * driver had generic query<T, P>; these keep the call sites just as honest.
+ */
+function q1<T>(db: Database.Database, sql: string, ...params: unknown[]): T | undefined {
+  return db.prepare(sql).get(...params) as T | undefined;
+}
+
+function qAll<T>(db: Database.Database, sql: string, ...params: unknown[]): T[] {
+  return db.prepare(sql).all(...params) as T[];
+}
+
 /** Open the database read-only and run `fn`, closing it either way. Null on any sqlite error. */
-function withDb<T>(dbPath: string, fn: (db: Database) => T): T | null {
-  let db: Database;
+function withDb<T>(dbPath: string, fn: (db: Database.Database) => T): T | null {
+  let db: Database.Database;
   try {
-    db = new Database(dbPath, { readonly: true });
+    // fileMustExist matches the old driver's read-only posture: a missing file is "no session",
+    // never a fresh empty database.
+    db = new Database(dbPath, { readonly: true, fileMustExist: true });
   } catch {
     return null; // missing / unreadable / not a database
   }
@@ -108,17 +122,17 @@ interface CountRow {
 }
 
 /** Row counts + newest touch across `message` and `part` for one session. */
-function sessionMeta(db: Database, sessionId: string): { size: number; mtimeMs: number } {
-  const msg = db
-    .query<CountRow, [string]>(
-      "select count(*) c, coalesce(max(time_updated),0) m from message where session_id = ?",
-    )
-    .get(sessionId);
-  const part = db
-    .query<CountRow, [string]>(
-      "select count(*) c, coalesce(max(time_updated),0) m from part where session_id = ?",
-    )
-    .get(sessionId);
+function sessionMeta(db: Database.Database, sessionId: string): { size: number; mtimeMs: number } {
+  const msg = q1<CountRow>(
+    db,
+    "select count(*) c, coalesce(max(time_updated),0) m from message where session_id = ?",
+    sessionId,
+  );
+  const part = q1<CountRow>(
+    db,
+    "select count(*) c, coalesce(max(time_updated),0) m from part where session_id = ?",
+    sessionId,
+  );
   return {
     size: (msg?.c ?? 0) + (part?.c ?? 0),
     mtimeMs: Math.max(msg?.m ?? 0, part?.m ?? 0),
@@ -162,19 +176,19 @@ interface OpencodeLine {
  * stay PURE and table-testable exactly like every other harness's: the source produces text, the
  * parser reads text, and no test needs a database to pin the grammar.
  */
-function composeLines(db: Database, sessionId: string): string[] {
-  const messages = db
-    .query<MessageRow, [string]>(
-      "select id, time_created, data from message where session_id = ? order by time_created, id",
-    )
-    .all(sessionId);
+function composeLines(db: Database.Database, sessionId: string): string[] {
+  const messages = qAll<MessageRow>(
+    db,
+    "select id, time_created, data from message where session_id = ? order by time_created, id",
+    sessionId,
+  );
   // Ids are time-ordered (verified lexicographically monotone), so ordering by id keeps a message's
   // parts in the order the agent emitted them without trusting a nullable timestamp.
-  const parts = db
-    .query<PartRow, [string]>(
-      "select id, message_id, data from part where session_id = ? order by id",
-    )
-    .all(sessionId);
+  const parts = qAll<PartRow>(
+    db,
+    "select id, message_id, data from part where session_id = ? order by id",
+    sessionId,
+  );
 
   const byMessage = new Map<string, PartRow[]>();
   for (const p of parts) {
@@ -337,7 +351,7 @@ export class OpencodeTranscriptSource implements TranscriptSource {
       const real = await containedRealpath(join(root, DB_FILE), root);
       if (real === null) continue;
       const found = withDb(real, (db) =>
-        db.query<{ id: string }, [string]>("select id from session where id = ?").get(ref.value),
+        q1<{ id: string }>(db, "select id from session where id = ?", ref.value),
       );
       // The session id is unique across databases, so the first database holding it is the right one.
       if (found) return opencodeKey(real, ref.value);

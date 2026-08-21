@@ -1,6 +1,6 @@
 # Adding a harness adapter
 
-Collie up-levels an agent's terminal dialogs (permission prompts, AskUserQuestion menus, plan
+Ginger up-levels an agent's terminal dialogs (permission prompts, AskUserQuestion menus, plan
 approvals, …) into native phone buttons. The per-agent knowledge that makes this safe lives in a
 **harness adapter**. Claude Code is the one verified adapter today; this is how you add another
 (codex, pi, opencode, …).
@@ -152,8 +152,8 @@ bridge binds the write to it).
   [`web/src/lib/harness/fence.test.ts`](./web/src/lib/harness/fence.test.ts): it fails the build if any
   module under `harness/` except `guard.ts` imports the network API (`@/lib/api` or a relative
   `…/api`), matching the specifier anywhere in the file so a Prettier line-wrapped import can't slip
-  through. It runs under `bun run test` (which the pre-push hook runs). The `no-restricted-imports`
+  through. It runs under `pnpm test` (which the pre-push hook runs). The `no-restricted-imports`
   rule in [`web/eslint.config.mjs`](./web/eslint.config.mjs) encodes the same fence but is
   **aspirational** — no ESLint runner is wired yet, so it does not execute; the test is the real gate.
 
-Run both — and the full suite — with `cd web && bun run test`; typecheck with `bunx tsc --noEmit`.
+Run both — and the full suite — with `cd web && pnpm run test`; typecheck with `pnpm exec tsc --noEmit`.

@@ -1072,7 +1072,7 @@ describe("Composer — oversize draft notice", () => {
 // at it for three days. These pin the two halves of the answer — say what it is, and get the operator
 // into the mode that works without leaving the secret behind.
 describe("Composer — password prompt", () => {
-  const SUDO = "$ sudo systemctl restart collie\n[sudo] password for altan:";
+  const SUDO = "$ sudo systemctl restart ginger\n[sudo] password for altan:";
 
   function serveSudo(calls: string[]) {
     server.use(
@@ -1119,7 +1119,7 @@ describe("Composer — password prompt", () => {
     await user.type(box, "hunter2hunter2");
     // The write-through has already put the secret in the 48h store, before any send was attempted —
     // the leak #103 asked about. Asserted here so the assertion below isn't vacuously true.
-    expect(localStorage.getItem("collie:draft:default:w1:p1")).toContain("hunter2hunter2");
+    expect(localStorage.getItem("ginger:draft:default:w1:p1")).toContain("hunter2hunter2");
 
     await user.click(screen.getByRole("button", { name: "Send" }));
     await user.click(await screen.findByRole("button", { name: /use type/i }));
@@ -1129,7 +1129,7 @@ describe("Composer — password prompt", () => {
     await waitFor(() =>
       expect(screen.getByPlaceholderText(/type into the terminal/i)).toHaveValue(""),
     );
-    expect(localStorage.getItem("collie:draft:default:w1:p1")).toBeNull();
+    expect(localStorage.getItem("ginger:draft:default:w1:p1")).toBeNull();
     expect(screen.queryByRole("button", { name: /use type/i })).not.toBeInTheDocument();
     expect(calls).toEqual([]); // nothing was ever typed by the reply path
   });
@@ -1145,11 +1145,11 @@ describe("Composer — password prompt", () => {
     const box = screen.getByPlaceholderText(/type a reply/i);
 
     await user.type(box, "hunter2hunter2");
-    expect(localStorage.getItem("collie:draft:default:w1:p1")).toContain("hunter2hunter2");
+    expect(localStorage.getItem("ginger:draft:default:w1:p1")).toContain("hunter2hunter2");
 
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByRole("button", { name: /use type/i });
-    expect(localStorage.getItem("collie:draft:default:w1:p1")).toBeNull();
+    expect(localStorage.getItem("ginger:draft:default:w1:p1")).toBeNull();
     // Through the store's own reader, not just the storage key: the draft store has a second,
     // in-memory tier (lib/drafts.ts) and a secret surviving in a tier this assertion cannot see
     // would be #103 all over again, invisibly. clearDraft must empty both.
@@ -1159,7 +1159,7 @@ describe("Composer — password prompt", () => {
     // that happened while the notice was up was never stored either.
     await user.click(screen.getByRole("button", { name: /dismiss password-prompt notice/i }));
     expect(box).toHaveValue("hunter2hunter2");
-    expect(localStorage.getItem("collie:draft:default:w1:p1")).toBeNull();
+    expect(localStorage.getItem("ginger:draft:default:w1:p1")).toBeNull();
   });
 });
 

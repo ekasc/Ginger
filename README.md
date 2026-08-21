@@ -1,23 +1,27 @@
-# Collie
+# Ginger
 
 <p align="center">
-  <img src="assets/collie-hero.webp" alt="A collie herding a flock of sheep" width="640">
+  <img src="assets/ginger-hero.webp" alt="A ginger herding a flock of sheep" width="640">
 </p>
 
 A phone web UI for your [Herdr](https://herdr.dev) agent herd, served over Tailscale. Open a URL, see
 which agent is waiting on you, and answer it with your phone's keyboard.
 
-The reply box is an ordinary text field, so your phone's own voice dictation works in it; Collie
+> **Credits** — Ginger is a fork of [AltanS/collie](https://github.com/AltanS/collie) by
+> [@AltanS](https://github.com/AltanS). All credit for the original design and implementation goes
+> there; this fork rebrands the project and carries its own changes on top.
+
+The reply box is an ordinary text field, so your phone's own voice dictation works in it; Ginger
 ships none of its own.
 
 It assumes a [Tailscale](https://tailscale.com) tailnet — your phone and the host on the same one —
 and it is **single-user**: one operator, one tailnet, no multi-tenant auth. If you need shared or
-public access, Collie isn't built for it. Read the
+public access, Ginger isn't built for it. Read the
 [security note](#%EF%B8%8F-security--read-before-you-run-it) either way.
 
 **Features**
 
-- **React Router + Vite** — TypeScript, Tailwind, shadcn, and a Bun bridge
+- **React Router + Vite** — TypeScript, Tailwind, shadcn, and a Node bridge (Hono)
 - **A dashboard ranked by who needs you**, not by what changed last
 - **Push notifications** the moment an agent is waiting on you
 - **Quick actions and slash commands** per agent — tap, don't type
@@ -56,7 +60,7 @@ a tap, switch between herds, and pick up a push notification the moment an agent
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="assets/dashboard.png" alt="Collie dashboard — Needs you, Recent, Spaces" width="250"><br><sub><b>Dashboard</b> — agents needing you float to the top</sub></td>
+    <td align="center" width="50%"><img src="assets/dashboard.png" alt="Ginger dashboard — Needs you, Recent, Spaces" width="250"><br><sub><b>Dashboard</b> — agents needing you float to the top</sub></td>
     <td align="center" width="50%"><img src="assets/ask-question.png" alt="A Claude AskUserQuestion prompt up-leveled into tappable buttons" width="250"><br><sub><b>Ask</b> — Claude's own questions become tappable buttons</sub></td>
   </tr>
   <tr>
@@ -71,7 +75,7 @@ a tap, switch between herds, and pick up a push notification the moment an agent
 
 ## ⚠️ Security — read before you run it
 
-**Collie is remote shell access to your machine, by design.** One bridge call types arbitrary
+**Ginger is remote shell access to your machine, by design.** One bridge call types arbitrary
 keystrokes into a live terminal pane, so anyone who can reach the URL can read every pane (source,
 secrets, env, agent output) and run any command as your user. No sandbox, no command allow-list
 (that would defeat the purpose). Treat the URL like a root login.
@@ -84,7 +88,7 @@ The sharp edges:
   unattended screen and gates nothing (details:
   [ADR 0007](./.adr/0007-the-idle-lock-is-a-pause-not-a-gate.md)).
 - **Every uid on the host can reach it.** Herdr's socket is a file, so its permissions keep other
-  local users out; Collie's port is TCP, so they're all in. The per-device gate closes the write half
+  local users out; Ginger's port is TCP, so they're all in. The per-device gate closes the write half
   of that; reads stay open, so it bounds damage, not disclosure (details:
   [ARCHITECTURE.md §6](./ARCHITECTURE.md#6-security-model)).
 - **One bridge fronts _every_ session** under your config root by default, sandbox ones included
@@ -95,15 +99,15 @@ The sharp edges:
 - **The defenses:** loopback bind only, never `0.0.0.0`; exactly one hardened front door —
   `tailscale serve` or a conforming reverse proxy, never `funnel` and never a bare port; a
   same-origin gate and a strict CSP, with pane output rendered as React text nodes rather than
-  `innerHTML`. Two settings are yours to switch on, and you should: `COLLIE_TRUSTED_USER` rejects any
-  tailnet login but yours, and `COLLIE_PUBLIC_HOSTS` blocks DNS rebinding (effectively mandatory
-  under `COLLIE_SERVE_MODE=http`). Authorising individual *devices* needs a proxy in front — see
+  `innerHTML`. Two settings are yours to switch on, and you should: `GINGER_TRUSTED_USER` rejects any
+  tailnet login but yours, and `GINGER_PUBLIC_HOSTS` blocks DNS rebinding (effectively mandatory
+  under `GINGER_SERVE_MODE=http`). Authorising individual *devices* needs a proxy in front — see
   [`DEPLOYMENT.md`](./DEPLOYMENT.md).
 
 > 🚫 **Never `tailscale funnel` this** — funnel exposes it to the public internet; `serve` keeps it
-> tailnet-only. There is no scenario where funneling Collie is correct.
+> tailnet-only. There is no scenario where funneling Ginger is correct.
 
-Narrow the blast radius with Tailscale ACLs and `COLLIE_TRUSTED_USER`. Provided as-is, no warranty.
+Narrow the blast radius with Tailscale ACLs and `GINGER_TRUSTED_USER`. Provided as-is, no warranty.
 
 ## Requirements
 
@@ -112,8 +116,8 @@ On the **host** (the tailnet node your agents run on). Need Herdr 0.7.0+ — che
 
 | Tool | Why |
 | --- | --- |
-| [**Bun**](https://bun.sh) | Runs the bridge and builds the web UI — the only hard dependency. |
-| [**Herdr**](https://herdr.dev) ≥ 0.7.0 | The herd Collie mirrors; its CLI registers the plugin. |
+| [**Node.js**](https://nodejs.org) ≥ 20 + [pnpm](https://pnpm.io) | Runs the bridge and builds the web UI — the only hard dependencies. |
+| [**Herdr**](https://herdr.dev) ≥ 0.7.0 | The herd Ginger mirrors; its CLI registers the plugin. |
 | [**Tailscale**](https://tailscale.com) | Front door for the default variant (`tailscale serve`); optional if you run [Variant C](./DEPLOYMENT.md#variant-c--reverse-proxy-as-the-only-front-door-no-tailscale) behind your own reverse proxy. Without any front door, the bridge is `127.0.0.1`-only. |
 | **git** | Clone, and the `update` command. |
 
@@ -121,7 +125,7 @@ Soft dependencies: **Node.js** (the control script uses it to extract your Magic
 `tailscale status --json`; without it the banner falls back to the loopback URL) and a **service
 supervisor** — `systemd --user` on Linux, **launchd** on macOS (both ship with the OS); a host with
 neither falls back to an unsupervised `nohup` process. You never install JS
-deps by hand — the build runs `bun install` for you; the backend imports only Bun + `node:*`.
+deps by hand — the build runs `pnpm install` for you; the backend is plain Node + TypeScript.
 [`web-push`](https://www.npmjs.com/package/web-push) is optional and lazy (see [Web
 Push](#web-push-optional)).
 
@@ -136,50 +140,50 @@ On the host, not your phone. Two ways in.
 
 ```bash
 herdr plugin install AltanS/collie
-herdr plugin action invoke start --plugin herdr.collie
+herdr plugin action invoke start --plugin herdr.ginger
 ```
 
 **From a local clone (for development)** — registered by path:
 
 ```bash
-git clone https://github.com/AltanS/collie.git && cd collie
+git clone https://github.com/AltanS/collie.git && cd ginger
 herdr plugin link "$(pwd)"
-herdr plugin action invoke start --plugin herdr.collie
+herdr plugin action invoke start --plugin herdr.ginger
 ```
 
 Either way, `start` does four things:
 
 1. **builds** `web/dist` if it's missing (typechecked, staged, swapped in atomically),
-2. **starts the bridge** as the `systemd --user` service `collie` (`nohup` fallback without systemd),
+2. **starts the bridge** as the `systemd --user` service `ginger` (`nohup` fallback without systemd),
 3. **publishes it on the tailnet** — literally `tailscale serve --bg 8787`: HTTPS on the host's
    MagicDNS name, `:443 → 127.0.0.1:8787`, tailnet-only,
 4. **prints the banner** with the URL to open — walked through line by line in
    [First run](#first-run--what-youll-see).
 
-> No Herdr? Run `scripts/collie-ctl.sh start` directly — same effect (config then lives in
-> `~/.config/collie/.env`).
+> No Herdr? Run `scripts/ginger-ctl.sh start` directly — same effect (config then lives in
+> `~/.config/ginger/.env`).
 
 ## First run — what you'll see
 
 The transcripts below are the control script's inline output. **Through `invoke start` you get
 Herdr's JSON envelope instead** — the same text is the action's *captured stdout*, read with
-`herdr plugin log list --plugin herdr.collie`.
+`herdr plugin log list --plugin herdr.ginger`.
 
 ```console
-$ scripts/collie-ctl.sh start
+$ scripts/ginger-ctl.sh start
 building web UI (first run)…                    # linked clone only; a GitHub install already built
-…bun install · typecheck · vite build output…
-bridge started (systemd --user: collie)
+…pnpm install · typecheck · vite build output…
+bridge started (systemd --user: ginger)
 tailscale serve (https) → tailnet :443 -> 127.0.0.1:8787
 
-  ✓ Collie is running  ·  v0.15.0+174c4e4
-    service   systemd --user (collie) · active
+  ✓ Ginger is running  ·  v0.15.0+174c4e4
+    service   systemd --user (ginger) · active
     local     http://127.0.0.1:8787
     tailnet   https://myhost.tail1234.ts.net
 ```
 
 The `✓` is a real probe — the script connected to the bridge's port and got an answer, not just
-"the unit is active". If you get `⚠ Collie isn't answering on :8787 yet` instead, see
+"the unit is active". If you get `⚠ Ginger isn't answering on :8787 yet` instead, see
 [Troubleshooting](#troubleshooting).
 
 ### What just happened
@@ -187,25 +191,25 @@ The `✓` is a real probe — the script connected to the bridge's port and got 
 `start` left three durable things on the host:
 
 1. **`web/dist`** — the built UI, served from disk, so later rebuilds go live without a restart.
-2. **A supervised user service** — a `systemd --user` unit named `collie`, or a launchd agent on
+2. **A supervised user service** — a `systemd --user` unit named `ginger`, or a launchd agent on
    macOS ([Surviving reboots](#surviving-reboots) has the details of both).
 3. **A tailnet-only `tailscale serve` mapping** — HTTPS on the host's MagicDNS name,
    `:443 → 127.0.0.1:8787`, TLS terminated by Tailscale. Inspect with `tailscale serve status`;
-   remove just this mapping with `scripts/collie-ctl.sh unserve`.
+   remove just this mapping with `scripts/ginger-ctl.sh unserve`.
 
 `stop` merely pauses the service; `uninstall` reverses 2 + 3 and keeps your `.env` and the checkout.
 Why a service and not a Herdr pane: [`ARCHITECTURE.md`](./ARCHITECTURE.md) §3.
 
 ### Open it on your phone
 
-The URL is the banner's `tailnet` line — print it again anytime with `scripts/collie-ctl.sh url`, or
-`scripts/collie-ctl.sh qr` to print it as a QR code you can scan. It resolves for any device on your
+The URL is the banner's `tailnet` line — print it again anytime with `scripts/ginger-ctl.sh url`, or
+`scripts/ginger-ctl.sh qr` to print it as a QR code you can scan. It resolves for any device on your
 tailnet, so the phone needs the Tailscale app installed and connected to the same tailnet as the
 host.
 
 Then install it as an app: **iOS** — Safari → share sheet → *Add to Home Screen*. **Android** —
 Chrome → ⋮ menu → *Add to Home screen* (or *Install app*). Installing (and Web Push) needs the
-HTTPS origin the default serve mode already provides; over `COLLIE_SERVE_MODE=http` the page works,
+HTTPS origin the default serve mode already provides; over `GINGER_SERVE_MODE=http` the page works,
 but service worker and install silently no-op.
 
 ### Is it actually working?
@@ -213,10 +217,10 @@ but service worker and install silently no-op.
 A sixty-second check, host side then phone side:
 
 ```console
-$ scripts/collie-ctl.sh status
+$ scripts/ginger-ctl.sh status
 
-  ✓ Collie is running  ·  v0.15.0+174c4e4
-    service   systemd --user (collie) · active
+  ✓ Ginger is running  ·  v0.15.0+174c4e4
+    service   systemd --user (ginger) · active
     local     http://127.0.0.1:8787
     tailnet   https://myhost.tail1234.ts.net
 
@@ -226,11 +230,11 @@ $ scripts/collie-ctl.sh status
 ```
 
 ```console
-$ scripts/collie-ctl.sh logs        # journal timestamps trimmed here
+$ scripts/ginger-ctl.sh logs        # journal timestamps trimmed here
 [push] disabled (no VAPID keys configured)
 [bridge] listening on http://127.0.0.1:8787  (poll 1500ms)
-[bridge] WARNING: COLLIE_TRUSTED_USER is empty — any tailnet device/user that reaches the bridge gets full write access. Set it to your tailnet login (see README → Variant A).
-[bridge] WARNING: COLLIE_PUBLIC_HOSTS is empty — Host-header validation is OFF (DNS rebinding not blocked). Set it to your MagicDNS name, especially under COLLIE_SERVE_MODE=http.
+[bridge] WARNING: GINGER_TRUSTED_USER is empty — any tailnet device/user that reaches the bridge gets full write access. Set it to your tailnet login (see README → Variant A).
+[bridge] WARNING: GINGER_PUBLIC_HOSTS is empty — Host-header validation is OFF (DNS rebinding not blocked). Set it to your MagicDNS name, especially under GINGER_SERVE_MODE=http.
 ```
 
 **Both WARNINGs are expected on a fresh install** — that's the bridge telling you it's running
@@ -240,43 +244,43 @@ reachable.) `[push] disabled` is expected too: notifications are opt-in, and
 [Web Push](#web-push-optional) is three commands.
 
 On the phone: your agents are listed, and the footer build stamp (`v0.9.0 · debcff9 · …`) matches
-`scripts/collie-ctl.sh version`. If the page loads but stays empty, that's the same-origin gate —
+`scripts/ginger-ctl.sh version`. If the page loads but stays empty, that's the same-origin gate —
 see [Troubleshooting](#troubleshooting).
 
 ## Configure
 
-Out of the box Collie runs **open single-user**: anyone on your tailnet who can reach the URL has
+Out of the box Ginger runs **open single-user**: anyone on your tailnet who can reach the URL has
 full control — that's exactly what the two startup WARNINGs are about. Close both in one sitting:
 
 ```bash
 # in your .env
-COLLIE_TRUSTED_USER=you@example.com           # your tailnet login — the bridge rejects anyone else
-COLLIE_PUBLIC_HOSTS=myhost.tail1234.ts.net    # exact host(s) you serve on — blocks DNS rebinding
+GINGER_TRUSTED_USER=you@example.com           # your tailnet login — the bridge rejects anyone else
+GINGER_PUBLIC_HOSTS=myhost.tail1234.ts.net    # exact host(s) you serve on — blocks DNS rebinding
 ```
 
 Config is a `.env` in the plugin's config dir — find it with
-`herdr plugin config-dir herdr.collie` (typically `~/.config/herdr/plugins/config/herdr.collie`;
-without Herdr, `~/.config/collie`). `collie-ctl.sh` resolves this same dir whether you run it
+`herdr plugin config-dir herdr.ginger` (typically `~/.config/herdr/plugins/config/herdr.ginger`;
+without Herdr, `~/.config/ginger`). `ginger-ctl.sh` resolves this same dir whether you run it
 directly or via a Herdr action:
 
 ```bash
-cp .env.example "$(herdr plugin config-dir herdr.collie)/.env"
+cp .env.example "$(herdr plugin config-dir herdr.ginger)/.env"
 ```
 
-The bridge reads `.env` only at startup — after any edit, `scripts/collie-ctl.sh restart`. See
-[`.env.example`](./.env.example) for the full option list — commonly `COLLIE_PORT`, or
-`COLLIE_SERVE_MODE=http` (Headscale / `.internal` domains; read by the control script when it runs
+The bridge reads `.env` only at startup — after any edit, `scripts/ginger-ctl.sh restart`. See
+[`.env.example`](./.env.example) for the full option list — commonly `GINGER_PORT`, or
+`GINGER_SERVE_MODE=http` (Headscale / `.internal` domains; read by the control script when it runs
 `tailscale serve`).
 
-Reading history from more than one agent home? List them all in `COLLIE_TRANSCRIPT_ROOT`,
+Reading history from more than one agent home? List them all in `GINGER_TRANSCRIPT_ROOT`,
 comma-separated.
 
 **Custom domain or reverse proxy?** [`DEPLOYMENT.md`](./DEPLOYMENT.md) has the full front-door setup.
-The one rule to know here: Collie is same-origin only, so a different hostname or TLS terminator
+The one rule to know here: Ginger is same-origin only, so a different hostname or TLS terminator
 needs the exact origin allowed —
 
 ```bash
-COLLIE_ALLOWED_ORIGINS=https://collie.example.com
+GINGER_ALLOWED_ORIGINS=https://ginger.example.com
 ```
 
 — and until you do, the page loads and stays empty
@@ -288,7 +292,7 @@ Commands only this machine has (a plugin's `/fork-in-herdr`, your own `/deploy`)
 `commands.toml`:
 
 ```bash
-cp commands.toml.example "$(herdr plugin config-dir herdr.collie)/commands.toml"
+cp commands.toml.example "$(herdr plugin config-dir herdr.ginger)/commands.toml"
 ```
 
 ```toml
@@ -301,14 +305,14 @@ description = "Fork this conversation into a new herdr tab"
 A pane your rows match shows only your rows (narrowest row wins,
 [ADR 0018](./.adr/0018-operator-command-rows-replace-the-catalog.md)). Add `confirm = true` for a
 two-tap confirm. No restart — edits are live. Verify: open a pane, tap **/**, your rows are on the
-first screen. Syntax error? `journalctl --user -u collie -n 20` names the line.
+first screen. Syntax error? `journalctl --user -u ginger -n 20` names the line.
 
 ### Your own key presets
 
 The Keys tray's **Presets** row is yours to replace, in `keys.toml` next to `commands.toml`:
 
 ```bash
-cp keys.toml.example "$(herdr plugin config-dir herdr.collie)/keys.toml"
+cp keys.toml.example "$(herdr plugin config-dir herdr.ginger)/keys.toml"
 ```
 
 ```toml
@@ -324,18 +328,18 @@ two-tap confirm. The rest of the tray — Esc, arrows, Enter/Tab/Space, modifier
 is fixed and not configurable. Chords are herdr's spelling: `ctrl+c` (never `C-c`), `shift+tab`,
 `ctrl+F7`; `PageUp`/`Home`/`End`/`Delete` are not accepted. No restart — edits are live. Verify:
 open a pane, tap **Keys → Presets**, your buttons are there. Rejected row?
-`journalctl --user -u collie -n 20` names it and why.
+`journalctl --user -u ginger -n 20` names it and why.
 
 ### Multi-session
 
-`COLLIE_MULTI_SESSION=on` (the default) discovers and serves every named Herdr session under your
-config root, switchable from the header; `COLLIE_MULTI_SESSION=off` serves only the primary one. Every
+`GINGER_MULTI_SESSION=on` (the default) discovers and serves every named Herdr session under your
+config root, switchable from the header; `GINGER_MULTI_SESSION=off` serves only the primary one. Every
 session it finds is drivable through the same URL — including a private or sandbox one, which is why
 [Security](#%EF%B8%8F-security--read-before-you-run-it) lists this as a sharp edge.
 
 ## Dark mode / light mode
 
-**Collie follows your phone by default.** To pin it, open **Settings → Appearance** and pick
+**Ginger follows your phone by default.** To pin it, open **Settings → Appearance** and pick
 **System**, **Light** or **Dark** — per device, stored in the browser.
 
 The terminal mirror is the exception: it always renders on a **dark ground** and light mode *inverts*
@@ -348,34 +352,34 @@ apps no way to change that at runtime.)
 
 ## Commands
 
-Every command works two ways: the **control script** on the host (`scripts/collie-ctl.sh <cmd>`) or
-the equivalent **Herdr action** (`herdr plugin action invoke <cmd> --plugin herdr.collie`, written
+Every command works two ways: the **control script** on the host (`scripts/ginger-ctl.sh <cmd>`) or
+the equivalent **Herdr action** (`herdr plugin action invoke <cmd> --plugin herdr.ginger`, written
 below as `invoke <cmd>`). The ones you'll actually use:
 
 | Action | Control script | Herdr action |
 | --- | --- | --- |
-| **Start** — build if needed, serve, print the URL | `collie-ctl.sh start` | `invoke start` |
-| **Stop** — pause the bridge; removes nothing | `collie-ctl.sh stop` | `invoke stop` |
-| **Restart** | `collie-ctl.sh restart` | `invoke restart` |
-| **Status** — the *Collie is running* banner + URLs | `collie-ctl.sh status` | `invoke status` |
-| **URL** — print the tailnet URL | `collie-ctl.sh url` | `invoke url` |
-| **QR** — the same URL as a scannable code | `collie-ctl.sh qr` | — (script only) |
-| **Version** — the running version (`0.x.y+sha`) | `collie-ctl.sh version` | `invoke version` |
-| **Update** — advance the checkout + rebuild + restart | `collie-ctl.sh update` | `invoke update` |
-| **Uninstall** — remove the service; keep `.env` + checkout | `collie-ctl.sh uninstall` | `invoke uninstall` |
-| **Logs** — tail the journal / log file | `collie-ctl.sh logs` | — (script only) |
-| **Push keys** — generate the VAPID keypair into your `.env` | `collie-ctl.sh push-keys` | `invoke push-keys` |
-| **Push test** — send one notification to prove it works | `collie-ctl.sh push-test` | `invoke push-test` |
+| **Start** — build if needed, serve, print the URL | `ginger-ctl.sh start` | `invoke start` |
+| **Stop** — pause the bridge; removes nothing | `ginger-ctl.sh stop` | `invoke stop` |
+| **Restart** | `ginger-ctl.sh restart` | `invoke restart` |
+| **Status** — the *Ginger is running* banner + URLs | `ginger-ctl.sh status` | `invoke status` |
+| **URL** — print the tailnet URL | `ginger-ctl.sh url` | `invoke url` |
+| **QR** — the same URL as a scannable code | `ginger-ctl.sh qr` | — (script only) |
+| **Version** — the running version (`0.x.y+sha`) | `ginger-ctl.sh version` | `invoke version` |
+| **Update** — advance the checkout + rebuild + restart | `ginger-ctl.sh update` | `invoke update` |
+| **Uninstall** — remove the service; keep `.env` + checkout | `ginger-ctl.sh uninstall` | `invoke uninstall` |
+| **Logs** — tail the journal / log file | `ginger-ctl.sh logs` | — (script only) |
+| **Push keys** — generate the VAPID keypair into your `.env` | `ginger-ctl.sh push-keys` | `invoke push-keys` |
+| **Push test** — send one notification to prove it works | `ginger-ctl.sh push-test` | `invoke push-test` |
 
 The actions are declared in `herdr-plugin.toml` and each one shells out to the control script; list
-them live with `herdr plugin action list --plugin herdr.collie`. `build` · `serve` · `unserve` are
+them live with `herdr plugin action list --plugin herdr.ginger`. `build` · `serve` · `unserve` are
 script-only too.
 
-`start` and `status` end with the **Collie is running** banner — annotated line by line in
+`start` and `status` end with the **Ginger is running** banner — annotated line by line in
 [First run](#first-run--what-youll-see). Its version comes from the *served* bundle stamp, so it is
 the authoritative "what's running". **Through a Herdr action you get Herdr's JSON envelope, not the
 banner** — the human-readable output is the action's *captured stdout*, read with
-`herdr plugin log list --plugin herdr.collie` (or run the control script directly to see it inline).
+`herdr plugin log list --plugin herdr.ginger` (or run the control script directly to see it inline).
 
 ## Manage & update
 
@@ -384,19 +388,19 @@ banner** — the human-readable output is the action's *captured stdout*, read w
 Pause the bridge without removing anything (a later `start` brings it right back):
 
 ```bash
-scripts/collie-ctl.sh stop      # or: herdr plugin action invoke stop --plugin herdr.collie
+scripts/ginger-ctl.sh stop      # or: herdr plugin action invoke stop --plugin herdr.ginger
 ```
 
 To tear the service down completely — stop + disable it, remove the service definition (the
 `systemd --user` unit, or the launchd agent plist on macOS), and remove
-Collie's own `tailscale serve` mapping (port-scoped, so other tailnet mappings on the host survive) —
+Ginger's own `tailscale serve` mapping (port-scoped, so other tailnet mappings on the host survive) —
 use `uninstall`. It leaves your `.env` and the checkout untouched:
 
 ```bash
-scripts/collie-ctl.sh uninstall # or: herdr plugin action invoke uninstall --plugin herdr.collie
+scripts/ginger-ctl.sh uninstall # or: herdr plugin action invoke uninstall --plugin herdr.ginger
 ```
 
-Then `herdr plugin uninstall herdr.collie` (or, for a linked clone, just deleting the directory)
+Then `herdr plugin uninstall herdr.ginger` (or, for a linked clone, just deleting the directory)
 removes the plugin registration itself.
 
 ### Update to a new release
@@ -404,7 +408,7 @@ removes the plugin registration itself.
 The checkout *is* the plugin, and Herdr has no `plugin update` of its own. One command does the lot:
 
 ```bash
-scripts/collie-ctl.sh update    # or: herdr plugin action invoke update --plugin herdr.collie
+scripts/ginger-ctl.sh update    # or: herdr plugin action invoke update --plugin herdr.ginger
 ```
 
 It advances the checkout, rebuilds the UI and restarts the bridge (re-execing itself, so it's safe
@@ -416,7 +420,7 @@ means you have to change something, so it is never inherited from a routine upda
 a new major is out and names the one that takes it —
 
 ```bash
-herdr plugin action invoke update-major --plugin herdr.collie   # or: scripts/collie-ctl.sh update --major
+herdr plugin action invoke update-major --plugin herdr.ginger   # or: scripts/ginger-ctl.sh update --major
 ```
 
 The flag is the whole consent; there is no prompt, because a Herdr action has no terminal to answer
@@ -444,13 +448,13 @@ One command handles both ([ADR 0006](./.adr/0006-update-advances-the-checkout-he
   linking re-registers the plugin as a local path, after which Herdr refuses `herdr plugin install` —
   which is your recovery path if this checkout ever breaks.
 
-By hand: frontend (`web/`) → `collie-ctl.sh build` (live, no restart — served from disk); backend
-(`bridge/`) → `systemctl --user restart collie`. Run `scripts/install-hooks.sh` once to enable the
+By hand: frontend (`web/`) → `ginger-ctl.sh build` (live, no restart — served from disk); backend
+(`bridge/`) → `systemctl --user restart ginger`. Run `scripts/install-hooks.sh` once to enable the
 repo's pre-commit / pre-push checks.
 
 ## When 1.0 arrives
 
-Collie 1.0.0 will be a MAJOR release: something about your setup will need your attention before
+Ginger 1.0.0 will be a MAJOR release: something about your setup will need your attention before
 you take it. This release is the gatekeeper that makes that safe:
 
 - A routine `update` now follows release tags **within major 0** — it will never carry you into
@@ -458,12 +462,12 @@ you take it. This release is the gatekeeper that makes that safe:
   below 0.32.0 means staying unprotected.)
 - When 1.0.0 is published, the update banner announces it separately from routine updates. Read
   its release notes first, then consent to the crossing with:
-  `herdr plugin action invoke update-major --plugin herdr.collie`
+  `herdr plugin action invoke update-major --plugin herdr.ginger`
 
 ### Surviving reboots
 
 A `systemd --user` service only runs while you have a login session. On a host that should serve
-Collie unattended, enable lingering once:
+Ginger unattended, enable lingering once:
 
 ```bash
 loginctl enable-linger $USER
@@ -471,13 +475,13 @@ loginctl enable-linger $USER
 
 The unit is `enable`d, so with lingering it starts at boot with your user manager; the
 `tailscale serve` mapping is persistent (`--bg`) and comes back on its own. Inspect the unit with
-`systemctl --user status collie`.
+`systemctl --user status ginger`.
 
 **On macOS there's nothing to enable.** `start` installs a launchd agent
-(`~/Library/LaunchAgents/herdr.collie.plist`) with `RunAtLoad`, so the bridge comes back when you log
+(`~/Library/LaunchAgents/herdr.ginger.plist`) with `RunAtLoad`, so the bridge comes back when you log
 in and launchd restarts it if it exits abnormally. Inspect it with
-`launchctl print gui/$(id -u)/herdr.collie`. It's a *LaunchAgent*, not a daemon, so it starts at
-**login** rather than at boot — a Mac sitting at the login window is not serving Collie. (Neither
+`launchctl print gui/$(id -u)/herdr.ginger`. It's a *LaunchAgent*, not a daemon, so it starts at
+**login** rather than at boot — a Mac sitting at the login window is not serving Ginger. (Neither
 supervisor? A `nohup` process with a pidfile in the config dir instead.)
 
 ## Deployment variants
@@ -489,12 +493,12 @@ are in [`DEPLOYMENT.md`](./DEPLOYMENT.md). Pick one.
 ### Variant A — `tailscale serve` + person identity (default)
 
 The happy path from [Install](#install). `tailscale serve` terminates TLS on your MagicDNS name and
-injects `Tailscale-User-Login`; set `COLLIE_TRUSTED_USER` to your tailnet login and the bridge
+injects `Tailscale-User-Login`; set `GINGER_TRUSTED_USER` to your tailnet login and the bridge
 rejects anyone else.
 
 ```bash
 # in your .env
-COLLIE_TRUSTED_USER=you@example.com
+GINGER_TRUSTED_USER=you@example.com
 ```
 
 - **Granularity:** the tailnet *person*, not the device.
@@ -507,25 +511,25 @@ isn't in the path at all, [`DEPLOYMENT.md`](./DEPLOYMENT.md) has the rest:
 
 - **[B — identity-aware proxy, authorised by device](./DEPLOYMENT.md#variant-b--identity-aware-proxy--per-device-authorisation)** — a proxy on this host; some devices drive, others watch.
 - **[C — reverse proxy as the only front door](./DEPLOYMENT.md#variant-c--reverse-proxy-as-the-only-front-door-no-tailscale)** — no Tailscale anywhere in the path.
-- **[D — off-host identity proxy over the tailnet](./DEPLOYMENT.md#variant-d--off-host-identity-proxy-over-the-tailnet)** — one central ingress node fronting Collie among your other services.
-- **[E — any other mesh or tunnel](./DEPLOYMENT.md#variant-e--any-other-mesh-or-tunnel-netbird-zerotier-cloudflare-tunnel)** — NetBird, ZeroTier, Cloudflare Tunnel: you own the ingress, Collie publishes nothing.
+- **[D — off-host identity proxy over the tailnet](./DEPLOYMENT.md#variant-d--off-host-identity-proxy-over-the-tailnet)** — one central ingress node fronting Ginger among your other services.
+- **[E — any other mesh or tunnel](./DEPLOYMENT.md#variant-e--any-other-mesh-or-tunnel-netbird-zerotier-cloudflare-tunnel)** — NetBird, ZeroTier, Cloudflare Tunnel: you own the ingress, Ginger publishes nothing.
 
 ## Windows (experimental)
 
 The **bridge** runs on Windows against Herdr's Windows beta; the **launcher** does not. Herdr there
 exposes its control socket as a *named pipe* named after the full socket path, not an AF_UNIX
-socket, so Collie dials it through `node:net` instead of `Bun.connect` — one shim,
+socket, so Ginger dials it through `node:net` on every platform — one shim,
 [`bridge/dial.ts`](./bridge/dial.ts), which explains the mapping at the top of the file.
 
 What that means in practice:
 
-- **Run the bridge directly** — `bun run bridge/index.ts`. There's no systemd unit, and the Herdr
+- **Run the bridge directly** — `pnpm start` (`tsx bridge/index.ts`). There's no systemd unit, and the Herdr
   action buttons shell out to `bash`, so they only work if Git Bash is on `PATH`. The manifest
   therefore still declares `linux`/`macos` only, rather than advertising buttons that may not fire.
 - **`tailscale serve` isn't wired up here.** Use the
-  [Variant C](./DEPLOYMENT.md#variant-c--reverse-proxy-as-the-only-front-door-no-tailscale) posture: loopback bind, your own ingress in front, `COLLIE_PUBLIC_HOSTS` pinned. The security
+  [Variant C](./DEPLOYMENT.md#variant-c--reverse-proxy-as-the-only-front-door-no-tailscale) posture: loopback bind, your own ingress in front, `GINGER_PUBLIC_HOSTS` pinned. The security
   rules in [§Security](#%EF%B8%8F-security--read-before-you-run-it) are not relaxed on Windows.
-- **Set `COLLIE_MULTI_SESSION=off`** — session discovery derives POSIX paths.
+- **Set `GINGER_MULTI_SESSION=off`** — session discovery derives POSIX paths.
 - The socket path defaults to `%APPDATA%\herdr\herdr.sock`; override with `HERDR_SOCKET_PATH`
   (an explicit `\\.\pipe\…` value is passed through untouched).
 
@@ -536,7 +540,7 @@ community-maintained Task Scheduler setup (start/stop/update, no supported-tree 
 **Is it actually working?** The bridge logs `[events] stream up` on start — the event stream works
 over the pipe, so Windows gets the same live updates as Linux, not degraded polling.
 
-`COLLIE_HERDR_DIAL=net` forces that same dialer on Linux/macOS. It exists so the Windows code path
+`GINGER_HERDR_DIAL=net` forces that same dialer on Linux/macOS. It exists so the Windows code path
 can be exercised — and regression-tested — without a Windows box; `bridge/dial.test.ts` uses it.
 
 ## Web Push (optional)
@@ -545,20 +549,20 @@ Off unless you opt in. Three steps, and nothing to install — the sender (`web-
 optional dependency, installed by the build:
 
 ```bash
-herdr plugin action invoke push-keys --plugin herdr.collie   # 1. generate + write the VAPID keys
-herdr plugin action invoke restart   --plugin herdr.collie   # 2. the bridge reads them at start
+herdr plugin action invoke push-keys --plugin herdr.ginger   # 1. generate + write the VAPID keys
+herdr plugin action invoke restart   --plugin herdr.ginger   # 2. the bridge reads them at start
 #                                                              3. on your phone: Settings → notifications
 ```
 
 Step 1 is the one that used to be fiddly. `push-keys` generates the keypair *and* writes
-`COLLIE_VAPID_PUBLIC` / `_PRIVATE` into the `.env` the service actually reads, at mode 600.
+`GINGER_VAPID_PUBLIC` / `_PRIVATE` into the `.env` the service actually reads, at mode 600.
 
 **Worth one extra keystroke:** pass a *subject* — the contact address RFC 8292 wants, so a push
 service has a way to reach whoever is sending. An action carries no arguments, so this form is the
 shell one:
 
 ```bash
-bash scripts/collie-ctl.sh push-keys mailto:you@example.com
+bash scripts/ginger-ctl.sh push-keys mailto:you@example.com
 ```
 
 Two behaviours worth knowing. It **refuses to replace keys that are already live** unless you pass
@@ -570,13 +574,13 @@ so fixing a typo never costs you your subscribers.
 > **On a Herdr install older than 0.8.0**, actions are the set cached when the plugin was installed
 > ([ADR 0006](./.adr/0006-update-advances-the-checkout-herdr-installed.md)), so `push-keys` and
 > `push-test` won't appear until the next `herdr plugin install`. Use
-> `bash scripts/collie-ctl.sh push-keys` until then — it does the identical thing.
+> `bash scripts/ginger-ctl.sh push-keys` until then — it does the identical thing.
 
 **Did it work?** Fire a notification at every subscribed device without waiting for an agent to
 block:
 
 ```bash
-bash scripts/collie-ctl.sh push-test                 # or: push-test "Title" "Body"
+bash scripts/ginger-ctl.sh push-test                 # or: push-test "Title" "Body"
 ```
 
 You should get it within a second or two. If it says push is disabled, the bridge didn't get the keys
@@ -586,11 +590,11 @@ phone yet.
 Push needs a **secure context (HTTPS)**, which any HTTPS-terminating front door provides — the
 default `tailscale serve` (Tailscale manages the MagicDNS cert; nothing to obtain or renew) or a
 [Variant C](./DEPLOYMENT.md#variant-c--reverse-proxy-as-the-only-front-door-no-tailscale) proxy that
-terminates TLS. Plain-HTTP modes (`COLLIE_SERVE_MODE=http`) are **not** a secure context, so the
+terminates TLS. Plain-HTTP modes (`GINGER_SERVE_MODE=http`) are **not** a secure context, so the
 browser won't even offer the subscribe button — Settings flags it `insecure`.
 
-Collie pushes when an agent goes **blocked** or **done**, with the agent's message in the body;
-**tapping it opens Collie at that agent**.
+Ginger pushes when an agent goes **blocked** or **done**, with the agent's message in the body;
+**tapping it opens Ginger at that agent**.
 
 ## Troubleshooting
 
@@ -601,11 +605,11 @@ Symptoms below, in order — search the page for yours. **`Os { NotFound }` from
 reboot** · **`herdr plugin list` shows the old version** · **stale UI after a rebuild**.
 
 **`herdr plugin …` fails with `Error: Os { code: 2, kind: NotFound, message: "No such file or
-directory" }`** (plugin install fails, action invoke fails)**.** This is *not* a Collie problem — it
+directory" }`** (plugin install fails, action invoke fails)**.** This is *not* a Ginger problem — it
 means the **Herdr server isn't running**, so its CLI can't reach the control socket
 (`~/.config/herdr/herdr.sock`). The tell is the *raw* `Os {…}`
 error: a reachable server answers path/manifest problems with structured JSON (e.g.
-`plugin_manifest_not_found`), so a bare `Os { NotFound }` is a failed socket connect, before Collie
+`plugin_manifest_not_found`), so a bare `Os { NotFound }` is a failed socket connect, before Ginger
 or your path is ever examined. It hits `link`, `install`, `action invoke` — every subcommand that
 talks to the server — while `herdr plugin --help` still works (it never opens the socket). Fix: start
 Herdr first (`herdr server &`, or just launch the Herdr TUI — it boots the server), confirm
@@ -620,8 +624,8 @@ repairs, so it takes one reinstall to land; `update` works normally from then on
 
 ```bash
 herdr plugin install AltanS/collie --yes          # replaces the checkout, rebuilds the UI
-herdr plugin action invoke restart --plugin herdr.collie   # reinstall doesn't restart the service
-herdr plugin action invoke version --plugin herdr.collie   # expect 0.23.1 or newer
+herdr plugin action invoke restart --plugin herdr.ginger   # reinstall doesn't restart the service
+herdr plugin action invoke version --plugin herdr.ginger   # expect 0.23.1 or newer
 ```
 
 Your `.env` and `tailscale serve` state live in the plugin config dir, outside the checkout, so they
@@ -632,20 +636,20 @@ survive.
 right below the note. Usual causes: your user isn't the Tailscale operator
 (`sudo tailscale set --operator=$USER`), the node is logged out (`tailscale up`), or — on
 Headscale / `.internal` tailnet domains — HTTPS certs aren't available, which is exactly what
-`COLLIE_SERVE_MODE=http` is for: set it in `.env`, then `scripts/collie-ctl.sh restart`. Verify with
+`GINGER_SERVE_MODE=http` is for: set it in `.env`, then `scripts/ginger-ctl.sh restart`. Verify with
 `tailscale serve status`.
 
-**Banner shows `⚠ Collie isn't answering on :8787 yet`** (service won't start, connection
+**Banner shows `⚠ Ginger isn't answering on :8787 yet`** (service won't start, connection
 refused)**.** The service was started but the HTTP server isn't answering the probe. Check the unit
-first — `systemctl --user status collie` — then `scripts/collie-ctl.sh logs` (or
-`journalctl --user -u collie -f` to watch live) for why: most commonly the port is already taken
-(set `COLLIE_PORT` in `.env`, then `scripts/collie-ctl.sh restart`, which also re-runs
-`tailscale serve` against the new port) or the first build failed (the log says so; fix and run `scripts/collie-ctl.sh build`). The unit
+first — `systemctl --user status ginger` — then `scripts/ginger-ctl.sh logs` (or
+`journalctl --user -u ginger -f` to watch live) for why: most commonly the port is already taken
+(set `GINGER_PORT` in `.env`, then `scripts/ginger-ctl.sh restart`, which also re-runs
+`tailscale serve` against the new port) or the first build failed (the log says so; fix and run `scripts/ginger-ctl.sh build`). The unit
 auto-restarts every 5 s, so once the cause is fixed it usually comes back on its own.
 
 **Phone can't open the tailnet URL.** Work down the list: (1) the phone runs the Tailscale app and
 is *connected* to the same tailnet as the host; (2) you're opening the banner's `tailnet` URL
-(`scripts/collie-ctl.sh url`), not the `local` one — `http://127.0.0.1:8787` only works on the host
+(`scripts/ginger-ctl.sh url`), not the `local` one — `http://127.0.0.1:8787` only works on the host
 itself; (3) MagicDNS is enabled in your tailnet's DNS settings (the URL is a MagicDNS name); (4) the
 host is online — check `tailscale status` on the host, or ping the host from the phone's Tailscale
 app; (5) **your tailnet policy actually admits a peer to this node** — if it doesn't, the banner now
@@ -659,9 +663,9 @@ up only when this node's filter admits *nothing* — which can equally mean no o
 the tailnet yet — and stays quiet whenever it can't tell.
 
 **Page loads but stays empty** (blank page, white screen); **API calls fail
-`403 cross-origin rejected`.** You're reaching Collie through an origin the bridge doesn't expect — a
+`403 cross-origin rejected`.** You're reaching Ginger through an origin the bridge doesn't expect — a
 custom domain, or a proxy that rewrites `Host`. Allow the exact public origin with
-`COLLIE_ALLOWED_ORIGINS` (see [Configure](#configure)), or make the proxy forward `Host` unchanged —
+`GINGER_ALLOWED_ORIGINS` (see [Configure](#configure)), or make the proxy forward `Host` unchanged —
 the fourth proxy requirement in
 [`DEPLOYMENT.md`](./DEPLOYMENT.md#variant-b--identity-aware-proxy--per-device-authorisation).
 
@@ -670,37 +674,37 @@ Controls row, not Send. Send *verifies* what it typed by reading it back off the
 presses Enter ([#34](https://github.com/AltanS/collie/issues/34)), and a password prompt turns echo
 off, so there is nothing to read back — **Type** sends your keystrokes straight to the pane, Enter
 included. Nothing you type in **Type** is stored, echoed into a draft, or restored later, and the
-moment Collie recognises a password prompt it drops the stored draft too
+moment Ginger recognises a password prompt it drops the stored draft too
 ([#103](https://github.com/AltanS/collie/issues/103)).
 
-**No push notifications arriving.** Fire one by hand: `bash scripts/collie-ctl.sh push-test`. Three
+**No push notifications arriving.** Fire one by hand: `bash scripts/ginger-ctl.sh push-test`. Three
 causes, in the order the command distinguishes them:
 push says it's disabled (the keys never reached the bridge — run `push-keys` and restart, see
 [Web Push](#web-push-optional)); it says there are no subscribed devices (this phone never enabled
 them in Settings → notifications); or it reports a send and nothing arrives (the phone is on a
 plain-HTTP origin, which is not a secure context — Settings flags it `insecure`).
 
-**Collie is gone after a reboot.** On Linux this is almost always lingering — see
+**Ginger is gone after a reboot.** On Linux this is almost always lingering — see
 [Surviving reboots](#surviving-reboots) for the one command. On macOS the launchd agent starts at
 **login**, so check you're actually logged in (not sitting at the login window) and that the agent is
-loaded: `launchctl print gui/$(id -u)/herdr.collie`.
+loaded: `launchctl print gui/$(id -u)/herdr.ginger`.
 
 **`herdr plugin list` shows the old version after an `update`.** Expected — Herdr caches the manifest
 it read at install or link time. The authority on what's running is the footer build stamp, or
-`scripts/collie-ctl.sh version`. For a linked clone `update` re-links and that self-heals (force it
+`scripts/ginger-ctl.sh version`. For a linked clone `update` re-links and that self-heals (force it
 with `herdr plugin link "$(pwd)"`); on Herdr ≥0.8.0 the manifest is re-read from disk anyway.
 
 **Phone shows a stale UI after a rebuild.** A PWA's service-worker cache is per-origin, so reaching
-Collie at two origins (a custom domain *and* the raw `host:8787`) gives you two installs, each
+Ginger at two origins (a custom domain *and* the raw `host:8787`) gives you two installs, each
 caching its own bundle. The footer **build stamp** (`vX.Y.Z · sha · time`) shows the bundle you're
-running; the bridge reports what it serves via the `X-Collie-Build` header and `/api/config`. On a
+running; the bridge reports what it serves via the `X-Ginger-Build` header and `/api/config`. On a
 mismatch, the footer offers **"new build — tap to update."** Otherwise reopen the PWA a couple times
 (the SW auto-updates) or clear that origin's site data. Best practice: **pick one HTTPS origin and
 stick to it.** (Over plain HTTP the SW can't register — always fresh, but no PWA features.)
 
 ## Architecture
 
-A small Bun process sits between your phone and Herdr — the browser never touches the socket.
+A small Node process sits between your phone and Herdr — the browser never touches the socket.
 
 ```
   phone (PWA)
@@ -709,7 +713,7 @@ A small Bun process sits between your phone and Herdr — the browser never touc
   tailscale serve        terminates TLS, injects the identity header
      │  127.0.0.1:PORT    (the bridge binds loopback only)
      ▼
-  Collie bridge (Bun)    serves the UI + a small JSON API; polls Herdr
+  Ginger bridge (Node)   serves the UI + a small JSON API; polls Herdr
      │  one-shot JSON-RPC over a Unix socket
      ▼
   Herdr server           owns the panes, agents and terminal state
@@ -730,10 +734,10 @@ Full design rationale in [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 Clone it and `herdr plugin link` it ([Install](#install) above), then edit in place.
 
 - **The manifest is the plugin.** `herdr-plugin.toml` declares the actions listed in
-  [Commands](#commands), and each one shells out to `scripts/collie-ctl.sh`. Both are
+  [Commands](#commands), and each one shells out to `scripts/ginger-ctl.sh`. Both are
   commented — read them, not a paraphrase of them here.
 - **One asymmetry in the dev loop:** `web/` rebuilds go live with no restart (the bridge serves
-  `web/dist` from disk); `bridge/` changes need `systemctl --user restart collie`. Build, test and
+  `web/dist` from disk); `bridge/` changes need `systemctl --user restart ginger`. Build, test and
   versioning rules are in [`CLAUDE.md`](./CLAUDE.md) — versioning is hook-enforced, so skim it before
   your first commit.
 - **Why a supervised service and not a plugin pane** — [`ARCHITECTURE.md`](./ARCHITECTURE.md) §3.
@@ -752,4 +756,4 @@ Herdr's plugin system itself is upstream's to document:
 - Ops, versioning & conventions — [`CLAUDE.md`](./CLAUDE.md)
 - Changes — [`CHANGELOG.md`](./CHANGELOG.md)
 
-In the works: more than one machine under a single URL — one Collie leads, the others join it.
+In the works: more than one machine under a single URL — one Ginger leads, the others join it.

@@ -1,5 +1,5 @@
-import { Database } from "bun:sqlite";
-import { describe, expect, test } from "bun:test";
+import Database from "better-sqlite3";
+import { describe, expect, test } from "vitest";
 import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -252,36 +252,30 @@ describe("OpencodeTranscriptSource", () => {
    * base/tricky/opencode.db → ../outside/opencode.db   the right name, the wrong file
    */
   async function fixture() {
-    const base = await realpath(await mkdtemp(join(tmpdir(), "collie-opencode-")));
+    const base = await realpath(await mkdtemp(join(tmpdir(), "ginger-opencode-")));
     const root = join(base, "data");
     await mkdir(root, { recursive: true });
     const outside = join(base, "outside");
     await mkdir(outside, { recursive: true });
 
     const db = new Database(join(root, "opencode.db"));
-    db.run(
-      "create table session (id text primary key, parent_id text, title text, time_created integer, time_updated integer)",
-    );
-    db.run(
-      "create table message (id text primary key, session_id text, time_created integer, time_updated integer, data text)",
-    );
-    db.run(
-      "create table part (id text primary key, message_id text, session_id text, time_created integer, time_updated integer, data text)",
-    );
-    db.run("insert into session values ('" + SID + "', null, 'root session', 1, 100)");
+    db.exec("create table session (id text primary key, parent_id text, title text, time_created integer, time_updated integer)");
+    db.exec("create table message (id text primary key, session_id text, time_created integer, time_updated integer, data text)");
+    db.exec("create table part (id text primary key, message_id text, session_id text, time_created integer, time_updated integer, data text)");
+    db.exec("insert into session values ('" + SID + "', null, 'root session', 1, 100)");
     // A subagent session — its rows are never queried, which is why no sidechain filtering exists.
-    db.run("insert into session values ('" + SUB + "', '" + SID + "', 'subagent', 1, 100)");
+    db.exec("insert into session values ('" + SUB + "', '" + SID + "', 'subagent', 1, 100)");
     const msg = (id: string, created: number, data: unknown) =>
-      db.run("insert into message values (?, ?, ?, ?, ?)", [id, SID, created, created, JSON.stringify(data)]);
+      db.prepare("insert into message values (?, ?, ?, ?, ?)").run(id, SID, created, created, JSON.stringify(data));
     const part = (id: string, messageId: string, created: number, data: unknown) =>
-      db.run("insert into part values (?, ?, ?, ?, ?, ?)", [
+      db.prepare("insert into part values (?, ?, ?, ?, ?, ?)").run(
         id,
         messageId,
         SID,
         created,
         created,
         JSON.stringify(data),
-      ]);
+      );
     msg("msg_b", 200, assistantData());
     msg("msg_a", 100, userData());
     part("prt_b2", "msg_b", 220, textPart("second"));
@@ -291,8 +285,8 @@ describe("OpencodeTranscriptSource", () => {
 
     // A database sitting outside, reachable only through a symlinked root.
     const outer = new Database(join(outside, "opencode.db"));
-    outer.run("create table session (id text primary key, parent_id text, time_updated integer)");
-    outer.run("insert into session values ('" + SID + "', null, 1)");
+    outer.exec("create table session (id text primary key, parent_id text, time_updated integer)");
+    outer.exec("insert into session values ('" + SID + "', null, 1)");
     outer.close();
     const tricky = join(base, "tricky");
     await mkdir(tricky, { recursive: true });
@@ -327,7 +321,7 @@ describe("OpencodeTranscriptSource", () => {
   });
 
   test("a missing database resolves to null, not a throw", async () => {
-    const src = new OpencodeTranscriptSource(join(tmpdir(), "collie-opencode-nope"));
+    const src = new OpencodeTranscriptSource(join(tmpdir(), "ginger-opencode-nope"));
     expect(await src.resolve({ kind: "id", value: SID })).toBeNull();
   });
 
@@ -355,14 +349,14 @@ describe("OpencodeTranscriptSource", () => {
     const key = (await src.resolve({ kind: "id", value: SID }))!;
     const before = (await src.stat(key))!;
     const db = new Database(join(root, "opencode.db"));
-    db.run("insert into part values (?, ?, ?, ?, ?, ?)", [
+    db.prepare("insert into part values (?, ?, ?, ?, ?, ?)").run(
       "prt_b3",
       "msg_b",
       SID,
       300,
       300,
       JSON.stringify(textPart("third")),
-    ]);
+    );
     db.close();
     const after = (await src.stat(key))!;
     expect(after.size).toBe(before.size + 1);
@@ -412,7 +406,7 @@ describe("OpencodeTranscriptSource — several data dirs", () => {
   const OTHER_SID = "ses_0396aa19cffeJrZCPOT6zG8Bm8";
 
   async function fixture() {
-    const base = await realpath(await mkdtemp(join(tmpdir(), "collie-opencode-roots-")));
+    const base = await realpath(await mkdtemp(join(tmpdir(), "ginger-opencode-roots-")));
     const first = join(base, "first");
     const second = join(base, "second");
     await mkdir(first, { recursive: true });
@@ -422,8 +416,8 @@ describe("OpencodeTranscriptSource — several data dirs", () => {
       [second, OTHER_SID],
     ] as const) {
       const db = new Database(join(dir, "opencode.db"));
-      db.run("create table session (id text primary key, parent_id text, time_updated integer)");
-      db.run("insert into session values (?, null, 1)", [id]);
+      db.exec("create table session (id text primary key, parent_id text, time_updated integer)");
+      db.prepare("insert into session values (?, null, 1)").run(id);
       db.close();
     }
     return { base, first, second };

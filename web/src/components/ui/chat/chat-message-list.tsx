@@ -42,18 +42,18 @@ const ChatMessageList = React.forwardRef<ChatMessageListHandle, ChatMessageListP
 
     return (
       <div className="relative h-full min-w-0 w-full">
-        {/* Block scrollport (not flex-col): flex children with overflow-x-auto can shrink and steal
-            vertical scrolling from this container — see ansi-output preClass. */}
         <div
           ref={scrollRef}
           onScroll={onScroll}
+          data-scroll-port
+          style={{ WebkitOverflowScrolling: "touch" } as React.CSSProperties}
           className={cn(
-            "h-full min-w-0 w-full overflow-y-auto overflow-x-hidden px-3 py-4",
+            "h-full min-w-0 w-full overflow-y-auto overflow-x-hidden overscroll-contain flex flex-col [scrollbar-gutter:stable] [content-visibility:auto] [contain:layout_paint]",
             className,
           )}
           {...props}
         >
-          {children}
+          <div className="mt-auto min-w-0 px-3 py-4">{children}</div>
         </div>
 
         {!isAtBottom && (
@@ -61,7 +61,7 @@ const ChatMessageList = React.forwardRef<ChatMessageListHandle, ChatMessageListP
             onClick={() => scrollToBottom()}
             size="icon"
             variant="outline"
-            className="absolute bottom-3 left-1/2 z-10 size-9 -translate-x-1/2 rounded-full shadow-md"
+            className="absolute bottom-3 left-1/2 z-10 size-11 -translate-x-1/2 rounded-full shadow-md max-[480px]:size-11"
             aria-label="Scroll to latest"
           >
             <ArrowDown className="size-4" />

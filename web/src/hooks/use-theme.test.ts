@@ -10,7 +10,7 @@ import type { UseThemeReturn } from "./use-theme";
 // never fire — fine for everything else in the suite, useless for the one mechanism here that has no
 // CSS fallback. So this file installs a controllable fake locally and leaves the shared one alone.
 
-const STORAGE_KEY = "collie:theme:v1";
+const STORAGE_KEY = "ginger:theme:v1";
 
 let media: { matches: boolean; emit: (matches: boolean) => void };
 

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { createRequire } from "node:module";
 import jsQR from "jsqr";
 import { renderQr } from "./qr.ts";

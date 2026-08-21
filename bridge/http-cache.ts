@@ -1,8 +1,11 @@
 // Pure, injectable HTTP cache helpers: ETag + conditional GET + gzip JSON.
 //
-// Kept separate from server.ts so they can be exercised under `bun test` without
-// needing Bun.serve or the Herdr socket — all functions are synchronous or return
+// Kept separate from server.ts so they can be exercised under `vitest` without
+// needing the HTTP server or the Herdr socket — all functions are synchronous or return
 // a plain Response, with no I/O.
+
+import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 
 // Only compress if serialised body is at least this many bytes; below this the
 // deflate overhead and header cost outweigh the savings.
@@ -10,12 +13,11 @@ const GZIP_MIN_BYTES = 256;
 
 /**
  * Compute a strong ETag for the given response body string.
- * Uses Bun.hash (Wyhash) — fast and deterministic within a process.
+ * Uses sha256 — fast enough and deterministic across processes and restarts.
  * Returns a quoted ETag value as required by RFC 7232.
  */
 export function computeEtag(body: string): string {
-  // toString(16) works for both number and bigint, which covers all Bun.hash overloads.
-  return `"${Bun.hash(body).toString(16)}"`;
+  return `"${createHash("sha256").update(body).digest("hex")}"`;
 }
 
 /**
@@ -55,7 +57,7 @@ export function gzipJsonResponse(
   };
 
   if (useGzip) {
-    const compressed = Bun.gzipSync(body);
+    const compressed = gzipSync(Buffer.from(body, "utf8"));
     headers["content-encoding"] = "gzip";
     headers["vary"] = "accept-encoding";
     return new Response(compressed, { headers });
