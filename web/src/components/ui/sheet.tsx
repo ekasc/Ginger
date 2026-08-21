@@ -12,7 +12,25 @@ function useDialogFocus(open: boolean, panelRef: React.RefObject<HTMLElement | n
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     panelRef.current?.focus();
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !panelRef.current) return;
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    panelRef.current?.addEventListener("keydown", trap);
     return () => {
+      panelRef.current?.removeEventListener("keydown", trap);
       previouslyFocused?.focus?.();
     };
   }, [open, panelRef]);
@@ -47,6 +65,13 @@ export function BottomSheet({ open, onClose, title, children, className }: Botto
     if (open) backdropArmed.current = false;
   }, [open]);
 
+  // Haptics on open — 10ms tick, guarded
+  React.useEffect(() => {
+    if (open && "vibrate" in navigator) {
+      try { navigator.vibrate(10); } catch {}
+    }
+  }, [open]);
+
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -65,12 +90,15 @@ export function BottomSheet({ open, onClose, title, children, className }: Botto
     const panel = panelRef.current;
     if (!open || !panel) return;
     setDragY(0);
-    const SLOP = 6; // ignore taps / tiny jitter before engaging the drag
+    const SLOP = 12; // ignore taps / tiny jitter before engaging the drag (fat-finger friendly)
     const CLOSE = 90; // px past which release closes instead of snapping back
+    const VELOCITY_CLOSE = 0.5; // px/ms — fling velocity threshold
+    let startTime = 0;
 
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0];
       if (!t) return;
+      startTime = Date.now();
       drag.current = { startY: t.clientY, atTop: panel.scrollTop <= 0, engaged: false, dy: 0 };
     };
     const onMove = (e: TouchEvent) => {
@@ -89,8 +117,10 @@ export function BottomSheet({ open, onClose, title, children, className }: Botto
     };
     const onEnd = () => {
       const off = drag.current.dy;
+      const elapsed = Date.now() - startTime;
+      const velocity = elapsed > 0 ? off / elapsed : 0;
       drag.current = { startY: 0, atTop: false, engaged: false, dy: 0 };
-      if (off > CLOSE) onClose();
+      if (off > CLOSE || velocity > VELOCITY_CLOSE) onClose();
       else setDragY(0);
     };
 
@@ -137,15 +167,15 @@ export function BottomSheet({ open, onClose, title, children, className }: Botto
         tabIndex={-1}
         style={{
           transform: dragY ? `translateY(${dragY}px)` : undefined,
-          transition: drag.current.engaged ? "none" : "transform 0.2s ease-out",
+          transition: drag.current.engaged ? "none" : "transform 0.38s cubic-bezier(0.16,1,0.3,1)",
         }}
         className={cn(
-          "relative z-10 max-h-[82dvh] w-full overflow-y-auto overscroll-contain rounded-t-2xl border-t border-border bg-background shadow-2xl duration-200 animate-in slide-in-from-bottom",
+          "sheet-panel relative z-10 max-h-[82dvh] w-full overflow-y-auto overscroll-contain rounded-t-2xl border-t border-border bg-background shadow-2xl duration-200 animate-in slide-in-from-bottom",
           "pb-[calc(env(safe-area-inset-bottom)_+_1rem)]",
           className,
         )}
       >
-        <div className="sticky top-0 z-10 border-b border-border/60 bg-background/95 backdrop-blur-md">
+        <div className="sticky top-0 z-10 border-b border-border/60 bg-background">
           {/* Grab handle — pull down (from anywhere at the top) to dismiss. */}
           <div className="flex justify-center pt-2 pb-1">
             <span className="h-1 w-9 rounded-full bg-muted-foreground/40" />
@@ -235,7 +265,8 @@ export function SideSheet({
           className,
         )}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur-md [padding-top:calc(env(safe-area-inset-top)_+_0.75rem)]">
+        <div className="relative flex shrink-0 items-center justify-between border-b border-border/60 bg-background px-4 py-3 pt-[calc(env(safe-area-inset-top)_+_0.75rem)]">
+          <div aria-hidden className="absolute inset-x-0 top-0 h-[env(safe-area-inset-top)] bg-background -z-10" />
           <span id={title ? titleId : undefined} className="text-sm font-semibold">
             {title}
           </span>

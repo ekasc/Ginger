@@ -236,19 +236,82 @@
     /* Respect notches; keep the app glued to the viewport edges on mobile. */
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* Keyboard inset from visualViewport — 0 when no keyboard, --kb set by composer.ts */
+    --kb: 0px;
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background text-foreground;
     overscroll-behavior-y: none;
+    /* Prevent iOS rubber-band on body while allowing scroll containers */
+    overscroll-behavior-x: none;
+  }
+  /* Long transcript lists benefit from content-visibility */
+  [data-scroll-port] {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 800px;
   }
 }
 
-/* We don't use view transitions (removed). But React Router can still fire document.startViewTransition
-   on a revalidation for a device carrying a stale persisted transition map from an older build (see
-   router.tsx). Keep the whole document unnamed so any such stray transition captures nothing and swaps
-   instantly — no full-page crossfade flicker. This is a no-op-izing safety net, not a transition. */
+/* View Transitions — native morph for herd → pane. Only when supported and not reduced-motion.
+   AgentCard sets view-transition-name: agent-<paneId>; detail header matches it. */
+@supports (view-transition-name: test) {
+  @media (prefers-reduced-motion: no-preference) {
+    ::view-transition-group(root) {
+      animation-duration: 0.32s;
+      animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation-duration: 0.32s;
+    }
+    /* Shared card → detail morph: keep aspect, ease-out expo */
+    ::view-transition-group(agent-card) {
+      animation-duration: 0.38s;
+      animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+}
+/* Safety net for stray transitions from old builds — scoping already handles it, but keep instant fallback */
 :root {
   view-transition-name: none;
+}
+/* @starting-style for BottomSheet entry — animates display:none → block */
+@supports (top: 0) {
+  .sheet-panel {
+    @starting-style {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+  }
+}
+/* Terminal aura — subtle grain behind ansi mirror, 8% max, GPU layer */
+.terminal-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: soft-light;
+  will-change: opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal-aura {
+    display: none;
+  }
+}
+/* Scroll-driven ToolPart reveal — progressive enhancement */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .tool-reveal {
+      animation: tool-enter 0.4s both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 18%;
+    }
+    @keyframes tool-enter {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  }
 }
 
 /* ── Collie gallop loader ────────────────────────────────────────────────────────────────────────

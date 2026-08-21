@@ -37,8 +37,8 @@ export function HomeRoute() {
   // mystery collapsed header, and a forty-space one shouldn't be handed a wall.
   const spacesOpen = openForCount(prefs.spacesOpen, data.workspaces.length);
 
-  const open = (id: string) => navigate(panePath(id, data.session));
-  const drillInto = (id: string) => navigate(spacePath(id, data.session));
+  const open = (id: string) => navigate(panePath(id, data.session), { viewTransition: true });
+  const drillInto = (id: string) => navigate(spacePath(id, data.session), { viewTransition: true });
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-screen-sm flex-1 flex-col">
@@ -54,7 +54,7 @@ export function HomeRoute() {
       />
 
       {/* Content region below the header: a viewport-clipped internal scroller. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-[6rem]">
         <ReadOnlyBanner device={data.device} />
 
         <main className="flex-1">

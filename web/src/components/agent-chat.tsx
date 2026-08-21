@@ -802,24 +802,22 @@ export function AgentChat({
         {/* Bottom region: the pane-switch handle + composer. The status line USED to float here as an
             overlay just above the composer, but it covered the terminal tail (the prompt/cursor and
             up-levelled prompt buttons) — it now lives as a slim row just below the header. */}
-        <div className="relative">
+        <div className="shrink-0 bg-muted">
 
-          {/* Swipe-up / tap handle for the quick pane switcher — the sheet that switches AND closes
-              panes (each row has a ✕). A tall, full-width hit area so the swipe is easy to land (and a
-              tap always works). Shown whenever a pane is open — even the last one, so it stays
-              closable now that the nav drawer is gone. `touch-none` so the gesture is ours, not a
-              browser scroll. */}
-          {agents.length + shellPanes.length > 0 && (
-            <button
-              type="button"
-              aria-label="Switch pane"
-              {...swipe}
-              onClick={() => setDrawer("switcher")}
-              className="flex w-full touch-none items-center justify-center py-3.5 transition-colors active:bg-muted/50"
-            >
-              <span className="h-1.5 w-12 rounded-full bg-muted-foreground/50" />
-            </button>
-          )}
+          {/* Swipe handle — reserved 32px so footer height is stable on first paint (no jump when agents load) */}
+          <div className="flex h-[32px] shrink-0 items-center justify-center">
+            {agents.length + shellPanes.length > 0 ? (
+              <button
+                type="button"
+                aria-label="Switch pane"
+                {...swipe}
+                onClick={() => setDrawer("switcher")}
+                className="flex h-full w-full touch-none items-center justify-center transition-colors active:bg-muted/50"
+              >
+                <span className="h-1.5 w-12 rounded-full bg-muted-foreground/50" />
+              </button>
+            ) : null}
+          </div>
 
           {/* The agent's statusline, re-surfaced as app chrome (its branch/model/ctx/permission mode
               would otherwise vanish with the stripped input box). Sits directly above the composer,
@@ -833,34 +831,30 @@ export function AgentChat({
               user themselves configured in the TUI, so it reads as the same thing they know.
               Height is bounded upstream (MAX_STATUS_LINES caps the run stripChrome will claim), so
               there is no second cap here; the mirror is a flex child that shrinks, never pushed off. */}
-          {statusLines.length > 0 && (
-            <div
-              className={cn(
-                "border-t border-border/40 px-3 py-1 font-mono text-[11px] leading-tight",
-                // The strip carries the agent's OWN terminal colour, so it renders in the mirror's
-                // dark space and inverts in light with it (ADR 0002) — a bright statusline colour is
-                // chosen against a near-black background and is illegible re-themed onto app chrome.
-                // It also makes the strip read as the bottom of the pane it was cut from, which is
-                // where the TUI drew it.
-                MIRROR_SPACE,
-                MIRROR_INVERT,
-              )}
-            >
-              {statusLines.map((row, i) => (
-                // Index key: these rows are a positional snapshot of the pane tail, re-derived on
-                // every poll — there is no identity to preserve across renders.
+          <div
+            className={cn(
+              "min-h-[20px] border-t border-border/40 px-3 py-1 font-mono text-[11px] leading-tight",
+              statusLines.length === 0 && "border-transparent",
+              MIRROR_SPACE,
+              MIRROR_INVERT,
+            )}
+          >
+            {statusLines.length > 0 ? (
+              statusLines.map((row, i) => (
                 <div key={i} className="truncate">
                   {row.segments.map((s, si) => (
-                    // Text nodes only — colour and weight come from the ANSI parse, never markup.
-                    // Same XSS boundary as the mirror.
                     <span key={si} style={styleFor(s)}>
                       {s.text}
                     </span>
                   ))}
                 </div>
-              ))}
-            </div>
-          )}
+              ))
+            ) : (
+              <div aria-hidden className="truncate opacity-0">
+                placeholder
+              </div>
+            )}
+          </div>
 
           <Composer
             ref={composerRef}
