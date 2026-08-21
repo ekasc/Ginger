@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { mkdir, realpath, rm, symlink } from "node:fs/promises";
+import { describe, expect, test } from "vitest";
+import { mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
 import {
@@ -238,23 +238,23 @@ describe("CodexTranscriptSource — several sessions roots", () => {
    * base/outside.jsonl                      a file neither root may reach
    */
   async function fixture() {
-    const created = `${tmpdir()}/collie-codex-roots-${Math.floor(performance.now() * 1000)}`;
+    const created = `${tmpdir()}/ginger-codex-roots-${Math.floor(performance.now() * 1000)}`;
     await mkdir(created, { recursive: true });
     const base = await realpath(created);
     const a = `${base}/a`;
     const b = `${base}/b`;
     await mkdir(`${a}/2026/08/11`, { recursive: true });
     await mkdir(`${b}/2026/08/11`, { recursive: true });
-    await Bun.write(`${a}/2026/08/11/rollout-2026-08-11T09-00-00-${A}.jsonl`, "{}\n");
-    await Bun.write(`${b}/2026/08/11/rollout-2026-08-11T10-00-00-${B}.jsonl`, "{}\n");
-    await Bun.write(`${base}/outside.jsonl`, "{}\n");
+    await writeFile(`${a}/2026/08/11/rollout-2026-08-11T09-00-00-${A}.jsonl`, "{}\n");
+    await writeFile(`${b}/2026/08/11/rollout-2026-08-11T10-00-00-${B}.jsonl`, "{}\n");
+    await writeFile(`${base}/outside.jsonl`, "{}\n");
     return { base, a, b };
   }
 
   test("a single root string behaves exactly as before", async () => {
     const { base, a } = await fixture();
     const src = new CodexTranscriptSource(a);
-    expect(await src.resolve({ kind: "id", value: A })).toEndWith(`${A}.jsonl`);
+    expect(String(await src.resolve({ kind: "id", value: A })).endsWith(`${A}.jsonl`)).toBe(true);
     expect(await src.resolve({ kind: "id", value: B })).toBeNull();
     await rm(base, { recursive: true, force: true });
   });
@@ -262,8 +262,8 @@ describe("CodexTranscriptSource — several sessions roots", () => {
   test("finds a session under whichever root holds it", async () => {
     const { base, a, b } = await fixture();
     const src = new CodexTranscriptSource([a, b]);
-    expect(await src.resolve({ kind: "id", value: A })).toEndWith(`${A}.jsonl`);
-    expect(await src.resolve({ kind: "id", value: B })).toEndWith(`${B}.jsonl`);
+    expect(String(await src.resolve({ kind: "id", value: A })).endsWith(`${A}.jsonl`)).toBe(true);
+    expect(String(await src.resolve({ kind: "id", value: B })).endsWith(`${B}.jsonl`)).toBe(true);
     await rm(base, { recursive: true, force: true });
   });
 

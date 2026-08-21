@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -8,38 +8,38 @@ import { defaultSocketPath, loadConfig } from "./config.ts";
 // process.env + homedir), so we drive it by mutating the environment and restoring it after.
 
 const KEYS = [
-  "COLLIE_PORT",
-  "COLLIE_HOST",
-  "COLLIE_POLL_MS",
-  "COLLIE_POLL_IDLE_MS",
-  "COLLIE_NOTIFY_DELAY_MS",
-  "COLLIE_READ_LINES",
-  "COLLIE_TRANSCRIPT",
-  "COLLIE_TRANSCRIPT_ROOT",
-  "COLLIE_CODEX_ROOT",
-  "COLLIE_PI_ROOT",
-  "COLLIE_OPENCODE_ROOT",
+  "GINGER_PORT",
+  "GINGER_HOST",
+  "GINGER_POLL_MS",
+  "GINGER_POLL_IDLE_MS",
+  "GINGER_NOTIFY_DELAY_MS",
+  "GINGER_READ_LINES",
+  "GINGER_TRANSCRIPT",
+  "GINGER_TRANSCRIPT_ROOT",
+  "GINGER_CODEX_ROOT",
+  "GINGER_PI_ROOT",
+  "GINGER_OPENCODE_ROOT",
   // Each harness's own home var participates in journal-root resolution, so the suite must own them
   // too — otherwise a developer with CODEX_HOME set gets different results than CI.
   "CODEX_HOME",
   "PI_CODING_AGENT_DIR",
   "XDG_DATA_HOME",
-  "COLLIE_SUBMIT_KEYS",
-  "COLLIE_TRUSTED_USER",
-  "COLLIE_DEVICE_HEADER",
-  "COLLIE_DEVICE_ALLOWLIST",
-  "COLLIE_ALLOWED_ORIGINS",
-  "COLLIE_PUBLIC_HOSTS",
-  "COLLIE_VAPID_PUBLIC",
-  "COLLIE_VAPID_PRIVATE",
-  "COLLIE_VAPID_SUBJECT",
-  "COLLIE_STATE_DIR",
-  "COLLIE_MULTI_SESSION",
-  "COLLIE_SKIP_SERVE",
+  "GINGER_SUBMIT_KEYS",
+  "GINGER_TRUSTED_USER",
+  "GINGER_DEVICE_HEADER",
+  "GINGER_DEVICE_ALLOWLIST",
+  "GINGER_ALLOWED_ORIGINS",
+  "GINGER_PUBLIC_HOSTS",
+  "GINGER_VAPID_PUBLIC",
+  "GINGER_VAPID_PRIVATE",
+  "GINGER_VAPID_SUBJECT",
+  "GINGER_STATE_DIR",
+  "GINGER_MULTI_SESSION",
+  "GINGER_SKIP_SERVE",
   "HERDR_SOCKET_PATH",
   "HERDR_PLUGIN_STATE_DIR",
   "HERDR_PLUGIN_CONFIG_DIR",
-  "COLLIE_HERDR_DIAL",
+  "GINGER_HERDR_DIAL",
 ];
 
 let saved: Record<string, string | undefined>;
@@ -72,7 +72,7 @@ describe("loadConfig", () => {
     expect(cfg.transcript).toBe(true);
     // One root by default, and it is a list of one rather than a special case (issue #92).
     expect(cfg.journalRoots.claude).toHaveLength(1);
-    expect(cfg.journalRoots.claude[0]).toEndWith("/.claude/projects");
+    expect(String(cfg.journalRoots.claude[0]).endsWith("/.claude/projects")).toBe(true);
     // OpenCode keeps ONE sqlite database at the top of its XDG data dir — no per-session files.
     expect(cfg.journalRoots.opencode).toEqual([join(homedir(), ".local", "share", "opencode")]);
     expect(cfg.submitKeys).toEqual(["Enter"]);
@@ -90,68 +90,68 @@ describe("loadConfig", () => {
     expect(cfg.skipServe).toBe(false);
   });
 
-  test("parses COLLIE_MULTI_SESSION as a boolean toggle (default on)", () => {
+  test("parses GINGER_MULTI_SESSION as a boolean toggle (default on)", () => {
     // Falsey spellings turn it off (pin to the primary session only).
     for (const off of ["off", "0", "false", "no", "OFF", " False "]) {
-      process.env.COLLIE_MULTI_SESSION = off;
+      process.env.GINGER_MULTI_SESSION = off;
       expect(loadConfig().multiSession).toBe(false);
     }
     // Truthy spellings keep it on.
     for (const on of ["on", "1", "true", "yes", "ON", " True "]) {
-      process.env.COLLIE_MULTI_SESSION = on;
+      process.env.GINGER_MULTI_SESSION = on;
       expect(loadConfig().multiSession).toBe(true);
     }
     // Garbage and empty fall back to the default (on).
-    process.env.COLLIE_MULTI_SESSION = "banana";
+    process.env.GINGER_MULTI_SESSION = "banana";
     expect(loadConfig().multiSession).toBe(true);
-    process.env.COLLIE_MULTI_SESSION = "";
+    process.env.GINGER_MULTI_SESSION = "";
     expect(loadConfig().multiSession).toBe(true);
   });
 
-  test("parses COLLIE_SKIP_SERVE as a boolean toggle (default off)", () => {
+  test("parses GINGER_SKIP_SERVE as a boolean toggle (default off)", () => {
     // Truthy spellings turn it on (reverse-proxy mode; bypass tailscale serve).
     for (const on of ["on", "1", "true", "yes", "ON", " True "]) {
-      process.env.COLLIE_SKIP_SERVE = on;
+      process.env.GINGER_SKIP_SERVE = on;
       expect(loadConfig().skipServe).toBe(true);
     }
     // Falsey spellings keep it off (the default tailscale serve path).
     for (const off of ["off", "0", "false", "no", "OFF", " False "]) {
-      process.env.COLLIE_SKIP_SERVE = off;
+      process.env.GINGER_SKIP_SERVE = off;
       expect(loadConfig().skipServe).toBe(false);
     }
     // Garbage and empty fall back to the default (off).
-    process.env.COLLIE_SKIP_SERVE = "banana";
+    process.env.GINGER_SKIP_SERVE = "banana";
     expect(loadConfig().skipServe).toBe(false);
-    process.env.COLLIE_SKIP_SERVE = "";
+    process.env.GINGER_SKIP_SERVE = "";
     expect(loadConfig().skipServe).toBe(false);
   });
 
-  test("parses COLLIE_TRANSCRIPT as a boolean toggle (default ON)", () => {
+  test("parses GINGER_TRANSCRIPT as a boolean toggle (default ON)", () => {
     for (const off of ["off", "0", "false", "no", "OFF"]) {
-      process.env.COLLIE_TRANSCRIPT = off;
+      process.env.GINGER_TRANSCRIPT = off;
       expect(loadConfig().transcript).toBe(false);
     }
     for (const on of ["on", "1", "true", "yes"]) {
-      process.env.COLLIE_TRANSCRIPT = on;
+      process.env.GINGER_TRANSCRIPT = on;
       expect(loadConfig().transcript).toBe(true);
     }
     // Garbage falls back to the default — a typo must not silently remove the only scrollback a
     // Claude pane has.
-    process.env.COLLIE_TRANSCRIPT = "banana";
+    process.env.GINGER_TRANSCRIPT = "banana";
     expect(loadConfig().transcript).toBe(true);
   });
 
-  // COLLIE_TRANSCRIPT_ROOT predates the per-harness split and meant Claude's root — it keeps meaning
+  // GINGER_TRANSCRIPT_ROOT predates the per-harness split and meant Claude's root — it keeps meaning
   // exactly that, so an existing deployment's env survives the change untouched.
-  test("COLLIE_TRANSCRIPT_ROOT relocates the CLAUDE journal root", () => {
-    process.env.COLLIE_TRANSCRIPT_ROOT = "/srv/claude/projects";
+  test("GINGER_TRANSCRIPT_ROOT relocates the CLAUDE journal root", () => {
+    process.env.GINGER_TRANSCRIPT_ROOT = "/srv/claude/projects";
     expect(loadConfig().journalRoots.claude).toEqual(["/srv/claude/projects"]);
   });
 
   // The multi-profile case from issue #92: CLAUDE_CONFIG_DIR gives each Claude profile its own
   // projects tree, so one root can only ever serve half the herd's history.
-  test("COLLIE_TRANSCRIPT_ROOT takes several roots, comma-separated and in order", () => {
-    process.env.COLLIE_TRANSCRIPT_ROOT = "/srv/work/projects,/srv/personal/projects";
+  test("GINGER_TRANSCRIPT_ROOT takes several roots, comma-separated and in order", () => {
+    process.env.GINGER_TRANSCRIPT_ROOT = "/srv/work/projects,/srv/personal/projects";
     expect(loadConfig().journalRoots.claude).toEqual([
       "/srv/work/projects",
       "/srv/personal/projects",
@@ -159,21 +159,21 @@ describe("loadConfig", () => {
   });
 
   test("whitespace and empty entries around the separators are dropped", () => {
-    process.env.COLLIE_TRANSCRIPT_ROOT = " /a/projects , , /b/projects ,";
+    process.env.GINGER_TRANSCRIPT_ROOT = " /a/projects , , /b/projects ,";
     expect(loadConfig().journalRoots.claude).toEqual(["/a/projects", "/b/projects"]);
   });
 
   // An empty value used to become a root of `""` — which resolves against the bridge's cwd, not a
   // journal. Falling back to the default is both safer and what the operator meant.
   test("an empty value falls back to the default root", () => {
-    process.env.COLLIE_TRANSCRIPT_ROOT = "   ";
+    process.env.GINGER_TRANSCRIPT_ROOT = "   ";
     expect(loadConfig().journalRoots.claude).toEqual([join(homedir(), ".claude", "projects")]);
   });
 
   test("every harness root takes a list, not just Claude's", () => {
-    process.env.COLLIE_CODEX_ROOT = "/a/sessions,/b/sessions";
-    process.env.COLLIE_PI_ROOT = "/c/sessions,/d/sessions";
-    process.env.COLLIE_OPENCODE_ROOT = "/e/opencode,/f/opencode";
+    process.env.GINGER_CODEX_ROOT = "/a/sessions,/b/sessions";
+    process.env.GINGER_PI_ROOT = "/c/sessions,/d/sessions";
+    process.env.GINGER_OPENCODE_ROOT = "/e/opencode,/f/opencode";
     const cfg = loadConfig();
     expect(cfg.journalRoots.codex).toEqual(["/a/sessions", "/b/sessions"]);
     expect(cfg.journalRoots.pi).toEqual(["/c/sessions", "/d/sessions"]);
@@ -190,91 +190,91 @@ describe("loadConfig", () => {
     expect(cfg.journalRoots.opencode).toEqual(["/srv/share/opencode"]);
   });
 
-  test("an explicit COLLIE_* root beats the harness's home var", () => {
+  test("an explicit GINGER_* root beats the harness's home var", () => {
     process.env.CODEX_HOME = "/srv/codex";
-    process.env.COLLIE_CODEX_ROOT = "/elsewhere/rollouts";
+    process.env.GINGER_CODEX_ROOT = "/elsewhere/rollouts";
     expect(loadConfig().journalRoots.codex).toEqual(["/elsewhere/rollouts"]);
   });
 
   // The operator's rows sit beside their .env, and the launcher hands us that dir precisely so the
-  // bridge and scripts/collie-ctl.sh never disagree about which one it is.
+  // bridge and scripts/ginger-ctl.sh never disagree about which one it is.
   test("commands.toml is resolved in the plugin config dir the launcher passed", () => {
-    process.env.HERDR_PLUGIN_CONFIG_DIR = "/srv/herdr/plugins/collie";
-    expect(loadConfig().commandsFile).toBe(join("/srv/herdr/plugins/collie", "commands.toml"));
-    expect(loadConfig().keysFile).toBe(join("/srv/herdr/plugins/collie", "keys.toml"));
+    process.env.HERDR_PLUGIN_CONFIG_DIR = "/srv/herdr/plugins/ginger";
+    expect(loadConfig().commandsFile).toBe(join("/srv/herdr/plugins/ginger", "commands.toml"));
+    expect(loadConfig().keysFile).toBe(join("/srv/herdr/plugins/ginger", "keys.toml"));
     delete process.env.HERDR_PLUGIN_CONFIG_DIR;
     expect(loadConfig().commandsFile).toBe(join(homedir(), ".config", "ginger", "commands.toml"));
     expect(loadConfig().keysFile).toBe(join(homedir(), ".config", "ginger", "keys.toml"));
   });
 
   test("reads the per-device auth header and allowlist", () => {
-    process.env.COLLIE_DEVICE_HEADER = "  X-Device-Id  ";
-    process.env.COLLIE_DEVICE_ALLOWLIST = " phone , laptop ,";
+    process.env.GINGER_DEVICE_HEADER = "  X-Device-Id  ";
+    process.env.GINGER_DEVICE_ALLOWLIST = " phone , laptop ,";
     const cfg = loadConfig();
     expect(cfg.deviceHeader).toBe("X-Device-Id");
     expect(cfg.deviceAllowlist).toEqual(["phone", "laptop"]);
   });
 
   test("parses integer env vars and falls back to the default on garbage", () => {
-    process.env.COLLIE_PORT = "9999";
+    process.env.GINGER_PORT = "9999";
     expect(loadConfig().port).toBe(9999);
-    process.env.COLLIE_PORT = "not-a-number";
+    process.env.GINGER_PORT = "not-a-number";
     expect(loadConfig().port).toBe(8787);
   });
 
   test("rejects trailing-garbage integers (parseInt would have accepted '8080abc')", () => {
-    process.env.COLLIE_PORT = "8080abc";
+    process.env.GINGER_PORT = "8080abc";
     expect(loadConfig().port).toBe(8787);
     // Surrounding whitespace is still fine.
-    process.env.COLLIE_READ_LINES = "  120  ";
+    process.env.GINGER_READ_LINES = "  120  ";
     expect(loadConfig().readLines).toBe(120);
   });
 
   test("clamps out-of-range integers back to the default", () => {
-    process.env.COLLIE_PORT = "0";
+    process.env.GINGER_PORT = "0";
     expect(loadConfig().port).toBe(8787);
-    process.env.COLLIE_PORT = "70000";
+    process.env.GINGER_PORT = "70000";
     expect(loadConfig().port).toBe(8787);
-    process.env.COLLIE_POLL_MS = "100"; // below the 250 floor
+    process.env.GINGER_POLL_MS = "100"; // below the 250 floor
     expect(loadConfig().pollMs).toBe(1500);
-    process.env.COLLIE_POLL_IDLE_MS = "500"; // below the 1000 floor
+    process.env.GINGER_POLL_IDLE_MS = "500"; // below the 1000 floor
     expect(loadConfig().pollIdleMs).toBe(12_000);
-    process.env.COLLIE_NOTIFY_DELAY_MS = "-5"; // below the 0 floor
+    process.env.GINGER_NOTIFY_DELAY_MS = "-5"; // below the 0 floor
     expect(loadConfig().notifyDelayMs).toBe(30_000);
   });
 
   test("accepts an in-range integer and a zero notify delay", () => {
-    process.env.COLLIE_POLL_MS = "250";
+    process.env.GINGER_POLL_MS = "250";
     expect(loadConfig().pollMs).toBe(250);
-    process.env.COLLIE_POLL_IDLE_MS = "30000";
+    process.env.GINGER_POLL_IDLE_MS = "30000";
     expect(loadConfig().pollIdleMs).toBe(30_000);
-    process.env.COLLIE_NOTIFY_DELAY_MS = "0";
+    process.env.GINGER_NOTIFY_DELAY_MS = "0";
     expect(loadConfig().notifyDelayMs).toBe(0);
   });
 
   test("reads the public-hosts allowlist, trimming and dropping blanks", () => {
-    process.env.COLLIE_PUBLIC_HOSTS = " collie.example.ts.net , collie.example.com:8443 ,";
+    process.env.GINGER_PUBLIC_HOSTS = " ginger.example.ts.net , ginger.example.com:8443 ,";
     expect(loadConfig().publicHosts).toEqual([
-      "collie.example.ts.net",
-      "collie.example.com:8443",
+      "ginger.example.ts.net",
+      "ginger.example.com:8443",
     ]);
   });
 
   test("splits comma lists, trimming whitespace and dropping blanks", () => {
-    process.env.COLLIE_SUBMIT_KEYS = " ctrl+a , Enter ,";
+    process.env.GINGER_SUBMIT_KEYS = " ctrl+a , Enter ,";
     expect(loadConfig().submitKeys).toEqual(["ctrl+a", "Enter"]);
-    process.env.COLLIE_ALLOWED_ORIGINS = "https://a.example.com, https://b.example.com";
+    process.env.GINGER_ALLOWED_ORIGINS = "https://a.example.com, https://b.example.com";
     expect(loadConfig().allowedOrigins).toEqual(["https://a.example.com", "https://b.example.com"]);
   });
 
-  test("falls back to [Enter] when COLLIE_SUBMIT_KEYS is empty", () => {
-    process.env.COLLIE_SUBMIT_KEYS = "";
+  test("falls back to [Enter] when GINGER_SUBMIT_KEYS is empty", () => {
+    process.env.GINGER_SUBMIT_KEYS = "";
     expect(loadConfig().submitKeys).toEqual(["Enter"]);
   });
 
   test("honours an explicit trusted user and host override", () => {
-    process.env.COLLIE_TRUSTED_USER = "me@example.com";
-    process.env.COLLIE_HOST = "0.0.0.0";
+    process.env.GINGER_TRUSTED_USER = "me@example.com";
+    process.env.GINGER_HOST = "0.0.0.0";
     const cfg = loadConfig();
     expect(cfg.trustedUser).toBe("me@example.com");
     expect(cfg.host).toBe("0.0.0.0");
@@ -282,14 +282,14 @@ describe("loadConfig", () => {
 
   test("dial mode defaults to auto and accepts a forced dialer", () => {
     expect(loadConfig().dialMode).toBe("auto");
-    process.env.COLLIE_HERDR_DIAL = "net";
+    process.env.GINGER_HERDR_DIAL = "net";
     expect(loadConfig().dialMode).toBe("net");
-    process.env.COLLIE_HERDR_DIAL = "BUN"; // case-insensitive
+    process.env.GINGER_HERDR_DIAL = "BUN"; // case-insensitive
     expect(loadConfig().dialMode).toBe("bun");
   });
 
   test("an unrecognised dial mode falls back to auto rather than dialling nothing", () => {
-    process.env.COLLIE_HERDR_DIAL = "carrier-pigeon";
+    process.env.GINGER_HERDR_DIAL = "carrier-pigeon";
     expect(loadConfig().dialMode).toBe("auto");
   });
 });

@@ -1,4 +1,6 @@
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+
+import { parse as tomlParse } from "smol-toml";
 
 // The disk half shared by every operator-authored TOML file that sits next to their `.env`
 // (`commands.toml`, `keys.toml`). One reader shape for all of them, so a second such file cannot
@@ -21,7 +23,7 @@ export const diskIo: OperatorFileIo = {
       return null;
     }
   },
-  read: (path) => Bun.file(path).text(),
+  read: (path) => readFile(path, "utf8"),
 };
 
 /**
@@ -59,10 +61,10 @@ export function createOperatorFileReader<TDoc, TRow>(
       return rows;
     }
     try {
-      // SAFETY: `Bun.TOML.parse` answers with a parsed document object and `validate` is its only
+      // SAFETY: `tomlParse` answers with a parsed document object and `validate` is its only
       // reader — every field it names is typed `unknown` there and checked before it is believed,
       // so this assertion claims nothing beyond "a document came back".
-      const doc = Bun.TOML.parse(await io.read(path)) as TDoc;
+      const doc = tomlParse(await io.read(path)) as TDoc;
       rows = validate(doc, warn);
     } catch (err) {
       warn(`${path} could not be parsed (${String(err)}) — keeping the last good rows`);

@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { parse as tomlParse } from "smol-toml";
+
+import { describe, expect, test } from "vitest";
 
 import { createOperatorCommands, validateOperatorCommands, type CommandsFileIo } from "./operator-commands.ts";
 
@@ -10,7 +12,7 @@ const quiet = () => {};
 
 /** Parse a TOML source the way the reader does, then validate it — the whole grammar in one call. */
 function rows(toml: string) {
-  return validateOperatorCommands(Bun.TOML.parse(toml), quiet);
+  return validateOperatorCommands(tomlParse(toml), quiet);
 }
 
 describe("validateOperatorCommands", () => {

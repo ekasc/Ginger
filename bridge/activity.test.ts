@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ import {
 // so no test ever races a background write — the ones that care about disk call flush() explicitly.
 function ledger(start = 1_000_000) {
   let now = start;
-  const stateDir = mkdtempSync(join(tmpdir(), "collie-activity-"));
+  const stateDir = mkdtempSync(join(tmpdir(), "ginger-activity-"));
   const l = new ActivityLedger({ stateDir }, () => now, 60 * 60 * 1000);
   return {
     l,
@@ -73,7 +73,7 @@ describe("meaningfulTerminalTitle", () => {
   test("strips the status glyph Herdr leaves behind", () => {
     // Live-observed 2026-08-15 (herdr 0.8.0): the raw title keeps its spinner frame and so does
     // Herdr's "stripped" form, because Herdr only knows the settled glyph.
-    expect(title("◐ Custom UI for Collie", "◐ Custom UI for Collie")).toBe("Custom UI for Collie");
+    expect(title("◐ Custom UI for Ginger", "◐ Custom UI for Ginger")).toBe("Custom UI for Ginger");
     expect(title("✳ Read Notes From Underground", "Read Notes From Underground")).toBe(
       "Read Notes From Underground",
     );
@@ -89,7 +89,7 @@ describe("meaningfulTerminalTitle", () => {
   test("leaves a title that merely opens with punctuation alone", () => {
     // The glyph rule requires a symbol from the spinner blocks; these are neither.
     expect(title("(main) vim src/app.ts")).toBe("(main) vim src/app.ts");
-    expect(title("~/dev/collie — bun test")).toBe("~/dev/collie — bun test");
+    expect(title("~/dev/ginger — bun test")).toBe("~/dev/ginger — bun test");
   });
 
   test("drops a title that is only a spinner frame — it names nothing", () => {
@@ -138,7 +138,7 @@ describe("meaningfulTerminalTitle", () => {
   });
 
   test("works on an older server that reports no stripped form at all", () => {
-    expect(meaningfulTerminalTitle("◐ Fixing the parser", undefined, "claude", "collie")).toBe(
+    expect(meaningfulTerminalTitle("◐ Fixing the parser", undefined, "claude", "ginger")).toBe(
       "Fixing the parser",
     );
   });
@@ -340,7 +340,7 @@ describe("ActivityLedger — persistence", () => {
   });
 
   test("a missing file loads as empty rather than throwing", async () => {
-    const stateDir = mkdtempSync(join(tmpdir(), "collie-activity-"));
+    const stateDir = mkdtempSync(join(tmpdir(), "ginger-activity-"));
     const l = new ActivityLedger({ stateDir }, () => 1);
     await l.load();
     expect(l.snapshot()).toEqual({});

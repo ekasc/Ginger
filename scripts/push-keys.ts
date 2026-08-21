@@ -1,7 +1,7 @@
 // Generate the VAPID keypair Web Push needs, and write it into the plugin .env — the step that used
 // to be "find the web-push CLI, run it, hand-edit a file you've never opened, in a directory you had
 // to go looking for". Run it via
-//   bash scripts/collie-ctl.sh push-keys ["mailto:you@example.com"]
+//   bash scripts/ginger-ctl.sh push-keys ["mailto:you@example.com"]
 // (or the `push-keys` Herdr action), which resolves the config dir the same way every other verb
 // does, so the keys land in the .env the service actually reads.
 //
@@ -19,9 +19,9 @@ import { generateKeyPairSync } from "node:crypto";
 
 /** The three vars that turn push on, in the order they are written. */
 export const VAPID_KEYS = [
-  "COLLIE_VAPID_PUBLIC",
-  "COLLIE_VAPID_PRIVATE",
-  "COLLIE_VAPID_SUBJECT",
+  "GINGER_VAPID_PUBLIC",
+  "GINGER_VAPID_PRIVATE",
+  "GINGER_VAPID_SUBJECT",
 ] as const;
 export type VapidKey = (typeof VAPID_KEYS)[number];
 
@@ -92,7 +92,7 @@ export function mergeEnv(text: string, vars: Record<string, string>): string {
 
   if (appended.length > 0) {
     while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
-    lines.push("", "# --- Web Push (VAPID) — written by `collie-ctl.sh push-keys` ---", ...appended);
+    lines.push("", "# --- Web Push (VAPID) — written by `ginger-ctl.sh push-keys` ---", ...appended);
   }
   // Exactly one trailing newline, whatever the file arrived with.
   while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
@@ -104,7 +104,7 @@ export function mergeEnv(text: string, vars: Record<string, string>): string {
  * whoever runs the sender, and a wrong one comes back as a 403 from Apple at 3am rather than here.
  *
  * The character set is an ALLOWLIST, and that is not decoration. This value is written into a file
- * with two consumers that disagree about syntax: `collie-ctl.sh` sources it (`set -a; . .env`) so
+ * with two consumers that disagree about syntax: `ginger-ctl.sh` sources it (`set -a; . .env`) so
  * bash reads `;`, `&`, `|`, `(`, backtick and `$` as code and a newline as a new statement, while
  * systemd's `EnvironmentFile=` reads all of them as ordinary characters. A blocklist that misses one
  * metacharacter therefore does two bad things at once: it lets the shell run something, and it hands
@@ -153,7 +153,7 @@ if (import.meta.main) {
     process.exit(2);
   }
 
-  const already = VAPID_KEYS.filter((k) => k !== "COLLIE_VAPID_SUBJECT").every(
+  const already = VAPID_KEYS.filter((k) => k !== "GINGER_VAPID_SUBJECT").every(
     (k) => readEnvVar(text, k) !== undefined,
   );
 
@@ -166,9 +166,9 @@ if (import.meta.main) {
   if (already && !force && !subjectOnly) {
     console.error(
       `✗ push keys are already configured in ${envPath}\n` +
-        "  Replacing them invalidates EVERY existing subscription: each device must open Collie and\n" +
+        "  Replacing them invalidates EVERY existing subscription: each device must open Ginger and\n" +
         "  re-enable notifications, and until it does it will silently receive nothing.\n" +
-        "  If that's what you want: `bash scripts/collie-ctl.sh push-keys --force`.\n" +
+        "  If that's what you want: `bash scripts/ginger-ctl.sh push-keys --force`.\n" +
         "  (To change only the contact subject, pass it — that never touches the keys.)",
     );
     process.exit(1);
@@ -180,11 +180,11 @@ if (import.meta.main) {
   const vars: Record<string, string> = {};
   if (!subjectOnly) {
     const keys = generateVapidKeys();
-    vars.COLLIE_VAPID_PUBLIC = keys.publicKey;
-    vars.COLLIE_VAPID_PRIVATE = keys.privateKey;
+    vars.GINGER_VAPID_PUBLIC = keys.publicKey;
+    vars.GINGER_VAPID_PRIVATE = keys.privateKey;
   }
-  const effectiveSubject = subject ?? readEnvVar(text, "COLLIE_VAPID_SUBJECT");
-  if (effectiveSubject !== undefined) vars.COLLIE_VAPID_SUBJECT = effectiveSubject;
+  const effectiveSubject = subject ?? readEnvVar(text, "GINGER_VAPID_SUBJECT");
+  if (effectiveSubject !== undefined) vars.GINGER_VAPID_SUBJECT = effectiveSubject;
 
   const merged = mergeEnv(text, vars);
 
@@ -219,9 +219,9 @@ if (import.meta.main) {
   await chmod(envPath, 0o600);
 
   if (subjectOnly) {
-    console.log(`✓ updated COLLIE_VAPID_SUBJECT in ${envPath} — the keys are untouched`);
+    console.log(`✓ updated GINGER_VAPID_SUBJECT in ${envPath} — the keys are untouched`);
   } else {
-    console.log(`✓ wrote COLLIE_VAPID_PUBLIC / _PRIVATE to ${envPath} (mode 600)`);
+    console.log(`✓ wrote GINGER_VAPID_PUBLIC / _PRIVATE to ${envPath} (mode 600)`);
     if (already) console.log("  ⚠ keys replaced — every subscribed device must re-enable notifications.");
   }
   console.log(`  subject: ${effectiveSubject ?? `${DEFAULT_SUBJECT} (default — pass one to set your own)`}`);
@@ -236,6 +236,6 @@ if (import.meta.main) {
 
   console.log("\nNext:");
   console.log("  1. herdr plugin action invoke restart --plugin herdr.ginger");
-  console.log("  2. On your phone: open Collie → Settings → enable notifications");
-  console.log("  3. bash scripts/collie-ctl.sh push-test");
+  console.log("  2. On your phone: open Ginger → Settings → enable notifications");
+  console.log("  3. bash scripts/ginger-ctl.sh push-test");
 }

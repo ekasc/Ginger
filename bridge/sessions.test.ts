@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 import {
   deriveConfigRoot,
@@ -38,7 +38,7 @@ describe("sessionNameFor", () => {
   });
 
   test("a socket under sessions/<name> is named for its directory", () => {
-    expect(sessionNameFor(`${root}/sessions/collie-demo/herdr.sock`, root)).toBe("collie-demo");
+    expect(sessionNameFor(`${root}/sessions/ginger-demo/herdr.sock`, root)).toBe("ginger-demo");
   });
 
   test("a named-session HERDR_SOCKET_PATH resolves to that name via its derived root", () => {
@@ -49,11 +49,11 @@ describe("sessionNameFor", () => {
 });
 
 describe("herdTagFor", () => {
-  test("the primary keeps the bare collie:herd tag", () => {
-    expect(herdTagFor(true, "default")).toBe("collie:herd");
+  test("the primary keeps the bare ginger:herd tag", () => {
+    expect(herdTagFor(true, "default")).toBe("ginger:herd");
   });
-  test("a non-primary session tags collie:herd:<name>", () => {
-    expect(herdTagFor(false, "collie-demo")).toBe("collie:herd:collie-demo");
+  test("a non-primary session tags ginger:herd:<name>", () => {
+    expect(herdTagFor(false, "ginger-demo")).toBe("ginger:herd:ginger-demo");
   });
 });
 

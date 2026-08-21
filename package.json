@@ -6,24 +6,31 @@
   "description": "Ginger — a mobile web UI to monitor and reply to your Herdr agent herd over Tailscale (fork of AltanS/collie)",
   "type": "module",
   "scripts": {
-    "start": "bun run bridge/index.ts",
-    "dev": "bun --watch bridge/index.ts",
-    "build": "bun run typecheck && cd web && bun install && bun run typecheck && bun run build",
-    "build:web": "cd web && bun run build",
-    "web:dev": "cd web && bun run dev",
-    "test": "bun test ./bridge ./scripts && bash scripts/collie-ctl.test.sh",
-    "test:ctl": "bash scripts/collie-ctl.test.sh",
-    "typecheck": "bunx tsc --noEmit"
+    "start": "tsx bridge/index.ts",
+    "dev": "tsx watch bridge/index.ts",
+    "build": "pnpm typecheck && pnpm --filter ginger-web exec pnpm install && pnpm --filter ginger-web build",
+    "build:web": "pnpm --filter ginger-web build",
+    "web:dev": "pnpm --filter ginger-web dev",
+    "test": "vitest run && bash scripts/ginger-ctl.test.sh",
+    "test:ctl": "bash scripts/ginger-ctl.test.sh",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@types/bun": "latest",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.0.1",
     "@types/qrcode-terminal": "^0.12.2",
     "@types/web-push": "^3.6.4",
     "jsqr": "^1.4.0",
-    "typescript": "^5"
+    "tsx": "^4.20.0",
+    "typescript": "^5",
+    "vitest": "^4.1.9"
   },
   "dependencies": {
-    "qrcode-terminal": "^0.12.0"
+    "@hono/node-server": "^1.14.0",
+    "better-sqlite3": "^12.2.0",
+    "hono": "^4.9.0",
+    "qrcode-terminal": "^0.12.0",
+    "smol-toml": "^1.3.0"
   },
   "optionalDependencies": {
     "web-push": "^3.6.7"

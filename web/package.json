@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Ginger — mobile PWA frontend (Vite + React + shadcn), fork of collie",
+  "description": "Ginger — mobile PWA frontend (Vite + React + shadcn), fork of ginger",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

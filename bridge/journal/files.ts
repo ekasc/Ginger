@@ -18,10 +18,10 @@
 // a free-form path ref (pi reports one), no root built it, so any configured root may contain it and
 // each is tried in turn ({@link containedRealpathIn}). Both are the same sentence: containment is
 // checked per root, never against a union of them.
-// A journal is exactly as sensitive as the pane mirror Collie already serves (it is the same
-// conversation), but it reaches further back — `COLLIE_TRANSCRIPT=off` disables the feature wholesale.
+// A journal is exactly as sensitive as the pane mirror Ginger already serves (it is the same
+// conversation), but it reaches further back — `GINGER_TRANSCRIPT=off` disables the feature wholesale.
 
-import { realpath, stat } from "node:fs/promises";
+import { open, readFile, realpath, stat } from "node:fs/promises";
 import { sep } from "node:path";
 
 /** Most bytes we will ever pull off one log. Beyond this we keep the TAIL (newest turns). */
@@ -97,7 +97,14 @@ export async function statFile(path: string): Promise<{ size: number; mtimeMs: n
 
 /** First bytes of a file — enough to identify a log without reading a multi-megabyte one. */
 export async function head(path: string, bytes = 64 * 1024): Promise<string> {
-  return Bun.file(path).slice(0, bytes).text();
+  const fh = await open(path, "r");
+  try {
+    const buf = Buffer.alloc(bytes);
+    const { bytesRead } = await fh.read(buf, 0, bytes, 0);
+    return buf.toString("utf8", 0, bytesRead);
+  } finally {
+    await fh.close();
+  }
 }
 
 /**
@@ -113,7 +120,21 @@ export async function loadTail(
   const st = await stat(path);
   const size = st.size;
   const complete = size <= MAX_TRANSCRIPT_BYTES;
-  const file = Bun.file(path);
-  const text = complete ? await file.text() : await file.slice(size - MAX_TRANSCRIPT_BYTES).text();
+  const text = complete
+    ? await readFile(path, "utf8")
+    : await readLastBytes(path, size - MAX_TRANSCRIPT_BYTES);
   return { text, complete, size, mtimeMs: st.mtimeMs };
+}
+
+/** Read from `start` to EOF — the tail window of an over-cap log. */
+async function readLastBytes(path: string, start: number): Promise<string> {
+  const fh = await open(path, "r");
+  try {
+    const length = (await fh.stat()).size - start;
+    const buf = Buffer.alloc(length);
+    const { bytesRead } = await fh.read(buf, 0, length, start);
+    return buf.toString("utf8", 0, bytesRead);
+  } finally {
+    await fh.close();
+  }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Control script for Collie (the Herdr web bridge service). Invoked by the plugin's actions and usable directly.
+# Control script for Ginger (the Herdr web bridge service; a fork of AltanS/collie). Invoked by the plugin's actions and usable directly.
 # The bridge runs as a supervised user service — `systemd --user` on Linux, a launchd LaunchAgent on
 # macOS (NOT a Herdr plugin pane — see ARCHITECTURE.md §3), so it survives Herdr restarts, starts at
 # login and restarts on failure. Hosts with neither fall back to an unsupervised nohup + pidfile.
@@ -15,11 +15,11 @@ AGENT_LABEL="$PLUGIN_ID"
 AGENT_FILE="${HOME}/Library/LaunchAgents/${AGENT_LABEL}.plist"
 
 # Resolve the plugin config dir (where .env lives) the SAME way no matter how we're launched.
-# Herdr injects HERDR_PLUGIN_CONFIG_DIR when it runs our actions, but a direct `collie-ctl.sh` call
+# Herdr injects HERDR_PLUGIN_CONFIG_DIR when it runs our actions, but a direct `ginger-ctl.sh` call
 # doesn't get it — so we ask Herdr for the canonical path (`herdr plugin config-dir`, plain text).
-# Without this, the two entry points read DIFFERENT .env files (Herdr's dir vs a ~/.config/collie
-# fallback), so a setting like COLLIE_SERVE_MODE applied one way and was silently ignored the other.
-# Order: injected env → Herdr CLI → Herdr's conventional path (if it has a .env) → ~/.config/collie.
+# Without this, the two entry points read DIFFERENT .env files (Herdr's dir vs a ~/.config/ginger
+# fallback), so a setting like GINGER_SERVE_MODE applied one way and was silently ignored the other.
+# Order: injected env → Herdr CLI → Herdr's conventional path (if it has a .env) → ~/.config/ginger.
 resolve_config_dir() {
   if [ -n "${HERDR_PLUGIN_CONFIG_DIR:-}" ]; then echo "$HERDR_PLUGIN_CONFIG_DIR"; return; fi
   if command -v herdr >/dev/null; then
@@ -32,21 +32,21 @@ resolve_config_dir() {
 }
 CONFIG_DIR="$(resolve_config_dir)"
 
-# If a legacy ~/.config/collie/.env exists but isn't the resolved dir, it's being ignored — say so
+# If a legacy ~/.config/ginger/.env exists but isn't the resolved dir, it's being ignored — say so
 # rather than silently dropping config that used to apply via the old fallback.
 if [ "$CONFIG_DIR" != "${HOME}/.config/ginger" ] && [ -f "${HOME}/.config/ginger/.env" ]; then
-  echo "note: ignoring legacy ${HOME}/.config/collie/.env — config now lives in ${CONFIG_DIR}/.env (move it there)." >&2
+  echo "note: ignoring legacy ${HOME}/.config/ginger/.env — config now lives in ${CONFIG_DIR}/.env (move it there)." >&2
 fi
 
 # Source the plugin .env so both this script and the systemd unit share one config source.
 if [ -f "${CONFIG_DIR}/.env" ]; then set -a; . "${CONFIG_DIR}/.env"; set +a; fi
 
-PORT="${COLLIE_PORT:-8787}"
+PORT="${GINGER_PORT:-8787}"
 SOCKET="${HERDR_SOCKET_PATH:-${HOME}/.config/herdr/herdr.sock}"
 # How tailscale serve exposes the bridge: "https" (default, needs a cert from the control
 # server) or "http" (plain HTTP over the tailnet — use this on Headscale / .internal domains).
-SERVE_MODE="${COLLIE_SERVE_MODE:-https}"
-# Records the ONE `tailscale serve` root mount Collie published, so teardown can prove the mapping
+SERVE_MODE="${GINGER_SERVE_MODE:-https}"
+# Records the ONE `tailscale serve` root mount Ginger published, so teardown can prove the mapping
 # it is about to remove is still the one it created. Format: `<mode>:<port>|<HostPort>|<proxy>`.
 TAILSCALE_HANDLER_FILE="${CONFIG_DIR}/tailscale-managed-handler"
 # Find Bun on PATH, then in the usual install locations.
@@ -108,7 +108,7 @@ launchd_target() { echo "gui/$(id -u)/${AGENT_LABEL}"; }
 # macOS installs predating launchd support, whose bridge still owns the port when the updated script
 # first bootstraps an agent.
 stop_pidfile_process() {
-  local pid_file="${CONFIG_DIR}/collie.pid" pid
+  local pid_file="${CONFIG_DIR}/ginger.pid" pid
   [ -f "$pid_file" ] || return 0
   pid="$(cat "$pid_file" 2>/dev/null || true)"
   case "$pid" in
@@ -184,11 +184,11 @@ bridge_url() {
   if [ "$SERVE_MODE" = "http" ]; then echo "http://${name}:${PORT}"; else echo "https://${name}"; fi
 }
 
-# The version Collie is actually serving — read from the built bundle's stamp
+# The version Ginger is actually serving — read from the built bundle's stamp
 # (web/dist/build-info.json, the same id the PWA footer and /api/config report), e.g. "0.16.0+3441656".
 # Falls back to the manifest version (tagged "web not built") when web/dist doesn't exist yet. This is
 # the authoritative "what's running", unlike Herdr's registry value which is cached at link time.
-collie_version() {
+ginger_version() {
   local bi="${PLUGIN_ROOT}/web/dist/build-info.json" v sha
   if [ -f "$bi" ]; then
     v="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$bi" | head -1)"
@@ -250,7 +250,7 @@ tailnet_inbound_blocked() {
     "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{const f=JSON.parse(d).PacketFilter;process.exit(Array.isArray(f)&&f.length===0?0:1)}catch{process.exit(1)}})"
 }
 
-# One scannable "is Collie up?" summary — readiness, how it's supervised, and both URLs. Shared by
+# One scannable "is Ginger up?" summary — readiness, how it's supervised, and both URLs. Shared by
 # `start` (post-launch confirmation) and `status` (on demand) so the two always agree.
 print_status_banner() {
   local svc
@@ -264,8 +264,8 @@ print_status_banner() {
       # No agent — but this Mac may be on the unsupervised fallback (bootstrap refused, e.g. no
       # console login), where a bridge really is running and only supervision is missing. Reporting
       # a bare "not loaded" there would read as "nothing is up" while the phone is being served.
-      if [ -f "${CONFIG_DIR}/collie.pid" ]; then
-        svc="pid $(cat "${CONFIG_DIR}/collie.pid" 2>/dev/null) (unsupervised — launchd bootstrap refused)"
+      if [ -f "${CONFIG_DIR}/ginger.pid" ]; then
+        svc="pid $(cat "${CONFIG_DIR}/ginger.pid" 2>/dev/null) (unsupervised — launchd bootstrap refused)"
       else
         svc="launchd (${AGENT_LABEL}) · not loaded"
       fi
@@ -277,26 +277,26 @@ print_status_banner() {
         svc="launchd (${AGENT_LABEL}) · loaded, not running"
       fi
     fi
-  elif [ -f "${CONFIG_DIR}/collie.pid" ]; then
-    svc="pid $(cat "${CONFIG_DIR}/collie.pid" 2>/dev/null) (unsupervised)"
+  elif [ -f "${CONFIG_DIR}/ginger.pid" ]; then
+    svc="pid $(cat "${CONFIG_DIR}/ginger.pid" 2>/dev/null) (unsupervised)"
   else
     svc="not supervised"
   fi
-  local ver; ver="$(collie_version)"
+  local ver; ver="$(ginger_version)"
   local ready=0; bridge_ready || ready=1
   echo
   if [ "$ready" = 0 ]; then
-    echo "  ✓ Collie is running  ·  v${ver}"
+    echo "  ✓ Ginger is running  ·  v${ver}"
   else
-    echo "  ⚠ Collie isn't answering on :${PORT} yet (v${ver}) — check 'collie-ctl.sh logs'"
+    echo "  ⚠ Ginger isn't answering on :${PORT} yet (v${ver}) — check 'ginger-ctl.sh logs'"
   fi
   echo "    service   ${svc}"
   echo "    local     http://127.0.0.1:${PORT}"
-  if [ "${COLLIE_SKIP_SERVE:-}" = "1" ]; then
-    if [ -n "${COLLIE_PUBLIC_URL:-}" ]; then
-      echo "    proxy     ${COLLIE_PUBLIC_URL}"
+  if [ "${GINGER_SKIP_SERVE:-}" = "1" ]; then
+    if [ -n "${GINGER_PUBLIC_URL:-}" ]; then
+      echo "    proxy     ${GINGER_PUBLIC_URL}"
     else
-      echo "    proxy     (COLLIE_SKIP_SERVE=1 — set COLLIE_PUBLIC_URL to your reverse-proxy URL)"
+      echo "    proxy     (GINGER_SKIP_SERVE=1 — set GINGER_PUBLIC_URL to your reverse-proxy URL)"
     fi
   else
     # The tailnet line is a promise that another device can open this URL, and until now it was
@@ -316,7 +316,7 @@ print_status_banner() {
       # device yet looks like, since a policy written against concrete users/tags compiles to concrete
       # peer IPs — and telling a first-run operator their ACLs are broken when they simply haven't
       # added a phone would be its own wrong answer. The admin console is Tailscale's; a Headscale
-      # operator (the population COLLIE_SERVE_MODE=http exists for) edits a policy file instead.
+      # operator (the population GINGER_SERVE_MODE=http exists for) edits a policy file instead.
       echo
       echo "    ⚠ this node's packet filter admits no peer, so no other device can reach that URL —"
       echo "      the front door itself is published fine. Either your tailnet policy grants this"
@@ -333,7 +333,7 @@ write_unit() {
   mkdir -p "$(dirname "$UNIT_FILE")" "$CONFIG_DIR"
   cat > "$UNIT_FILE" <<EOF
 [Unit]
-Description=Collie
+Description=Ginger
 After=default.target
 # Never give up restarting — a phone-only operator can't run 'systemctl reset-failed'.
 StartLimitIntervalSec=0
@@ -350,7 +350,7 @@ RestartSec=5
 NoNewPrivileges=yes
 PrivateTmp=yes
 Environment=HERDR_SOCKET_PATH=${SOCKET}
-Environment=COLLIE_PORT=${PORT}
+Environment=GINGER_PORT=${PORT}
 Environment=HERDR_PLUGIN_CONFIG_DIR=${CONFIG_DIR}
 EnvironmentFile=-${CONFIG_DIR}/.env
 
@@ -367,7 +367,7 @@ EOF
 # agent is less confined than the unit. No ProcessType either: Background throttles CPU and I/O, and
 # the bridge answers a phone.
 #
-# Paths only, never config values — .env is mode 600 and may hold COLLIE_VAPID_PRIVATE, so
+# Paths only, never config values — .env is mode 600 and may hold GINGER_VAPID_PRIVATE, so
 # `_exec-bridge` sources it at launch rather than baking it into a readable plist.
 # HERDR_PLUGIN_CONFIG_DIR is passed because resolve_config_dir() must not shell out to `herdr` at
 # login, before the server is up.
@@ -376,9 +376,9 @@ write_agent() {
   mkdir -p "$(dirname "$AGENT_FILE")" "$CONFIG_DIR"
   local x_root x_ctl x_cfg x_log
   x_root="$(xml_escape "$PLUGIN_ROOT")"
-  x_ctl="$(xml_escape "${PLUGIN_ROOT}/scripts/collie-ctl.sh")"
+  x_ctl="$(xml_escape "${PLUGIN_ROOT}/scripts/ginger-ctl.sh")"
   x_cfg="$(xml_escape "$CONFIG_DIR")"
-  x_log="$(xml_escape "${CONFIG_DIR}/collie.log")"
+  x_log="$(xml_escape "${CONFIG_DIR}/ginger.log")"
   cat > "$AGENT_FILE" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -424,7 +424,7 @@ EOF
 # alive. .env is already sourced above; these exports mirror the unit's Environment= lines.
 cmd_exec_bridge() {
   [ -n "$BUN" ] || { echo "error: bun not found on PATH" >&2; exit 1; }
-  export COLLIE_PORT="$PORT"
+  export GINGER_PORT="$PORT"
   export HERDR_SOCKET_PATH="$SOCKET"
   export HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR"
   exec "$BUN" run "${PLUGIN_ROOT}/bridge/index.ts"
@@ -437,10 +437,10 @@ cmd_exec_bridge() {
 start_unsupervised() {
   mkdir -p "$CONFIG_DIR"
   [ -n "$BUN" ] || { echo "error: bun not found" >&2; exit 1; }
-  HERDR_SOCKET_PATH="$SOCKET" COLLIE_PORT="$PORT" HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR" \
-    nohup "$BUN" run "${PLUGIN_ROOT}/bridge/index.ts" >>"${CONFIG_DIR}/collie.log" 2>&1 &
-  echo $! > "${CONFIG_DIR}/collie.pid"
-  echo "bridge started (pid $(cat "${CONFIG_DIR}/collie.pid"), unsupervised)"
+  HERDR_SOCKET_PATH="$SOCKET" GINGER_PORT="$PORT" HERDR_PLUGIN_CONFIG_DIR="$CONFIG_DIR" \
+    nohup "$BUN" run "${PLUGIN_ROOT}/bridge/index.ts" >>"${CONFIG_DIR}/ginger.log" 2>&1 &
+  echo $! > "${CONFIG_DIR}/ginger.pid"
+  echo "bridge started (pid $(cat "${CONFIG_DIR}/ginger.pid"), unsupervised)"
 }
 
 cmd_start() {
@@ -513,7 +513,7 @@ cmd_stop() {
 cmd_restart() { cmd_stop; cmd_start; }
 
 # Tear the service down completely (the inverse of `start`): stop + disable it, remove the service
-# definition, remove Collie's tailscale serve mapping, and drop the pidfile. Deliberately leaves your
+# definition, remove Ginger's tailscale serve mapping, and drop the pidfile. Deliberately leaves your
 # config (${CONFIG_DIR}/.env) and the on-disk checkout in place — `uninstall` removes only what
 # `start` created. To remove the plugin registration too, run `herdr plugin uninstall herdr.ginger`
 # (or, for a linked clone, just delete the checkout).
@@ -531,8 +531,8 @@ cmd_uninstall() {
     # it or a reinstall inherits a disabled label. `enable` resets that state; it can't delete the row.
     launchctl enable "$(launchd_target)" 2>/dev/null || true
   fi
-  rm -f "${CONFIG_DIR}/collie.pid"
-  echo "✓ uninstalled: service stopped & disabled, service definition removed, Collie's tailscale serve mapping removed"
+  rm -f "${CONFIG_DIR}/ginger.pid"
+  echo "✓ uninstalled: service stopped & disabled, service definition removed, Ginger's tailscale serve mapping removed"
   echo "  kept: ${CONFIG_DIR}/.env and the checkout — delete those to remove every trace"
 }
 
@@ -644,7 +644,7 @@ tag_commit()  { printf '%s' "${1-}" | awk '{ print $5 }'; }
 # Say a higher major is out, and name the one command that takes it. Never acts.
 announce_major() {
   [ -n "${1-}" ] || return 0
-  echo "note: Collie $(tag_version "$1") is out — a NEW MAJOR, which a routine update never takes."
+  echo "note: Ginger $(tag_version "$1") is out — a NEW MAJOR, which a routine update never takes."
   echo "      Read its release notes, then consent to it with:  ${MAJOR_ACTION}"
 }
 
@@ -690,7 +690,7 @@ update_managed() {
   if [ -z "$major" ]; then
     # No readable version on disk: fall back to the pre-gate behaviour rather than refuse to update
     # at all — loudly, so the fallback is never a silent no-op.
-    echo "updating Collie (Herdr-managed checkout: no readable version — following origin HEAD)…"
+    echo "updating Ginger (Herdr-managed checkout: no readable version — following origin HEAD)…"
     detach_onto HEAD
     return
   fi
@@ -701,7 +701,7 @@ update_managed() {
       echo "no release above major ${major} exists yet — nothing to cross to."
       return 0
     fi
-    echo "crossing to Collie $(tag_version "$higher") (--major given: consented)…"
+    echo "crossing to Ginger $(tag_version "$higher") (--major given: consented)…"
     detach_onto "refs/tags/$(tag_name "$higher")"
     return
   fi
@@ -719,7 +719,7 @@ update_managed() {
     announce_major "$higher"
     return 0
   fi
-  echo "updating Collie (Herdr-managed checkout: fetch + detach onto $(tag_name "$best"))…"
+  echo "updating Ginger (Herdr-managed checkout: fetch + detach onto $(tag_name "$best"))…"
   detach_onto "refs/tags/$(tag_name "$best")"
   announce_major "$higher"
 }
@@ -755,7 +755,7 @@ update_linked() {
       return 0
     fi
   fi
-  echo "updating Collie (git pull --ff-only)…"
+  echo "updating Ginger (git pull --ff-only)…"
   git -C "$PLUGIN_ROOT" pull --ff-only
 }
 
@@ -782,7 +782,7 @@ update_checkout() {
   fi
 }
 
-# Update to the newest release of the major this install is on. Collie is a link-mode Herdr plugin,
+# Update to the newest release of the major this install is on. Ginger is a link-mode Herdr plugin,
 # so the checkout on disk IS the plugin (Herdr has no `plugin update`) — this is the turnkey refresh:
 # advance the checkout, rebuild the UI, restart the backend. That can rewrite THIS script, and bash
 # reads scripts by byte offset, so we re-exec the fresh copy (via the internal `_apply-update` step)
@@ -790,7 +790,7 @@ update_checkout() {
 # prompt on (ADR 0020) — targets the next major instead.
 cmd_update() {
   update_checkout "$@"
-  exec bash "${PLUGIN_ROOT}/scripts/collie-ctl.sh" _apply-update
+  exec bash "${PLUGIN_ROOT}/scripts/ginger-ctl.sh" _apply-update
 }
 
 # After an update, Herdr's plugin registry still has the action set + version CACHED from the last
@@ -841,7 +841,7 @@ remove_tailscale_handler() {
     *"handler does not exist"*) return 0 ;;
   esac
   [ -z "$output" ] || printf '%s\n' "$output" >&2
-  echo "error: failed to remove Collie's ${description} mapping" >&2
+  echo "error: failed to remove Ginger's ${description} mapping" >&2
   return 1
 }
 
@@ -853,13 +853,13 @@ tailscale_root_fingerprint() {
   status_json="$(tailscale serve status --json 2>/dev/null)" || return 1
   result="$(
     printf '%s' "$status_json" |
-      COLLIE_SERVE_HOST_PORT="$host_port" COLLIE_SERVE_PORT="$port" "$BUN" -e '
+      GINGER_SERVE_HOST_PORT="$host_port" GINGER_SERVE_PORT="$port" "$BUN" -e '
         let data = "";
         process.stdin.on("data", chunk => data += chunk).on("end", () => {
           try {
             const config = JSON.parse(data || "{}");
-            const hostPort = process.env.COLLIE_SERVE_HOST_PORT;
-            const port = process.env.COLLIE_SERVE_PORT;
+            const hostPort = process.env.GINGER_SERVE_HOST_PORT;
+            const port = process.env.GINGER_SERVE_PORT;
             const handlers = config?.Web?.[hostPort]?.Handlers ?? {};
             if (!Object.prototype.hasOwnProperty.call(handlers, "/")) {
               process.stdout.write("absent");
@@ -880,7 +880,7 @@ tailscale_root_fingerprint() {
   printf '%s\n' "$result"
 }
 
-# Remove ONLY the mapping Collie recorded as its own — never a blanket `tailscale serve reset`, and
+# Remove ONLY the mapping Ginger recorded as its own — never a blanket `tailscale serve reset`, and
 # never a blind `--https=443 off` that could take down a mapping someone else put there. With no
 # ownership record there is nothing to remove. If the recorded root has since been replaced, refuse
 # and keep the record: a wrong removal here silently unpublishes somebody else's service.
@@ -922,7 +922,7 @@ stop_tailscale_serve() {
         ;;
     esac
   else
-    echo "tailscale serve: no Collie-managed mapping recorded"
+    echo "tailscale serve: no Ginger-managed mapping recorded"
     return 0
   fi
   if ! command -v tailscale >/dev/null; then
@@ -960,15 +960,15 @@ stop_tailscale_serve() {
     echo "error: Tailscale root was removed but ownership state could not be removed" >&2
     return 1
   fi
-  echo "tailscale serve: removed Collie's managed ${managed_handler} mapping"
+  echo "tailscale serve: removed Ginger's managed ${managed_handler} mapping"
 }
 
 # Refuse to publish over a root mount we don't own. `tailscale serve --bg … /` silently REPLACES an
-# existing root handler, so without this check a Collie start could unpublish an unrelated service
+# existing root handler, so without this check a Ginger start could unpublish an unrelated service
 # that got there first.
 #
 # "Don't own" is decided by where the mount points, not by our ownership file. Every install that
-# predates ownership tracking has Collie's own root mount and NO record of it, so a pure file check
+# predates ownership tracking has Ginger's own root mount and NO record of it, so a pure file check
 # would refuse to republish on exactly the deployments that already work — bricking start/restart/
 # update on upgrade. A root already proxying to our own `http://127.0.0.1:$PORT` is therefore
 # adopted: republishing over it is a no-op, and we then record it. A foreground serve session is
@@ -985,15 +985,15 @@ ensure_tailscale_root_available() {
   fi
   if ! result="$(
     printf '%s' "$status_json" |
-      COLLIE_SERVE_PORT="$port" COLLIE_SERVE_PROTOCOL="$protocol" \
-      COLLIE_SERVE_EXPECTED_PROXY="$expected_proxy" "$BUN" -e '
+      GINGER_SERVE_PORT="$port" GINGER_SERVE_PROTOCOL="$protocol" \
+      GINGER_SERVE_EXPECTED_PROXY="$expected_proxy" "$BUN" -e '
         let data = "";
         process.stdin.on("data", chunk => data += chunk).on("end", () => {
           try {
             const config = JSON.parse(data || "{}");
-            const port = process.env.COLLIE_SERVE_PORT;
-            const protocol = process.env.COLLIE_SERVE_PROTOCOL;
-            const expectedProxy = process.env.COLLIE_SERVE_EXPECTED_PROXY;
+            const port = process.env.GINGER_SERVE_PORT;
+            const protocol = process.env.GINGER_SERVE_PROTOCOL;
+            const expectedProxy = process.env.GINGER_SERVE_EXPECTED_PROXY;
             // Proxy targets of every root handler bound to our port, in one serve config level.
             const rootTargets = serveConfig =>
               Object.entries(serveConfig?.Web ?? {})
@@ -1044,16 +1044,16 @@ ensure_tailscale_root_available() {
     return 1
   fi
   if [ "$result" = "adoptable" ]; then
-    echo "tailscale serve: adopting the existing Collie root mount on :${port}"
+    echo "tailscale serve: adopting the existing Ginger root mount on :${port}"
   fi
 }
 
 cmd_serve() {
-  if [ "${COLLIE_SKIP_SERVE:-}" = "1" ]; then
+  if [ "${GINGER_SKIP_SERVE:-}" = "1" ]; then
     # Still tear down: skipping teardown would strand a mapping published before the flag was
     # flipped on, leaving the app reachable by a path the operator thinks is closed.
     stop_tailscale_serve || return 1
-    echo "tailscale serve skipped (COLLIE_SKIP_SERVE=1) — bridge is on 127.0.0.1:${PORT} only"
+    echo "tailscale serve skipped (GINGER_SKIP_SERVE=1) — bridge is on 127.0.0.1:${PORT} only"
     return
   fi
   stop_tailscale_serve || return 1
@@ -1086,54 +1086,54 @@ cmd_serve() {
       echo "tailscale serve (https) → tailnet :443 -> 127.0.0.1:${PORT}"
     else
       rm -f "$TAILSCALE_HANDLER_FILE"
-      echo "note: tailscale serve (https) failed — on Headscale/.internal domains use COLLIE_SERVE_MODE=http:"
+      echo "note: tailscale serve (https) failed — on Headscale/.internal domains use GINGER_SERVE_MODE=http:"
       cat "$out"
       return 1
     fi
   fi
 }
 
-# The inverse of cmd_serve: remove Collie's own mapping and nothing else.
+# The inverse of cmd_serve: remove Ginger's own mapping and nothing else.
 cmd_unserve() { stop_tailscale_serve; }
 
 cmd_status() {
   print_status_banner
-  if [ "${COLLIE_SKIP_SERVE:-}" = "1" ]; then
-    echo "  serve config: skipped (COLLIE_SKIP_SERVE=1)"
+  if [ "${GINGER_SKIP_SERVE:-}" = "1" ]; then
+    echo "  serve config: skipped (GINGER_SKIP_SERVE=1)"
   else
     echo "  serve config:"; tailscale serve status 2>/dev/null | sed 's/^/    /' || true
   fi
 }
 
 # Scan your way onto the bridge. Opt-in as its own subcommand rather than part of `start`: a
-# scannable QR is ~16 rows even in the compact renderer, and Collie is a PWA — once it's on your home
+# scannable QR is ~16 rows even in the compact renderer, and Ginger is a PWA — once it's on your home
 # screen you never need the URL again, so this is a first-run convenience that shouldn't tax every
 # start. Delegates the drawing to scripts/qr.ts; what lives HERE is which URL is worth a QR at all.
 cmd_qr() {
   [ -n "$BUN" ] || { echo "error: bun not found on PATH" >&2; exit 1; }
   local url
-  if [ "${COLLIE_SKIP_SERVE:-}" = "1" ]; then
+  if [ "${GINGER_SKIP_SERVE:-}" = "1" ]; then
     # No managed front door here (ADR 0001) — the operator owns the ingress, and only they can say
-    # what its public URL is. With COLLIE_PUBLIC_URL set that's still a phone-typeable URL worth
+    # what its public URL is. With GINGER_PUBLIC_URL set that's still a phone-typeable URL worth
     # scanning, so render it; without it there is nothing true to encode.
-    url="${COLLIE_PUBLIC_URL:-}"
+    url="${GINGER_PUBLIC_URL:-}"
     [ -n "$url" ] || {
-      echo "no URL to encode: COLLIE_SKIP_SERVE=1 and COLLIE_PUBLIC_URL is unset — set it to your" >&2
-      echo "reverse-proxy URL, or drop COLLIE_SKIP_SERVE to publish the tailnet front door." >&2
+      echo "no URL to encode: GINGER_SKIP_SERVE=1 and GINGER_PUBLIC_URL is unset — set it to your" >&2
+      echo "reverse-proxy URL, or drop GINGER_SKIP_SERVE to publish the tailnet front door." >&2
       exit 1
     }
   else
     url="$(bridge_url)"
     case "$url" in
       *"(Tailscale name unavailable)"*)
-        echo "no URL to encode: the tailnet front door isn't up (run 'collie-ctl.sh serve')" >&2
+        echo "no URL to encode: the tailnet front door isn't up (run 'ginger-ctl.sh serve')" >&2
         exit 1 ;;
     esac
     # A QR for a URL nothing can reach is just a prettier dead end — it scans perfectly and then
     # hangs. Say so before drawing it, but still draw it: the ACL is the thing to fix, not the URL.
     if tailnet_inbound_blocked; then
       echo "⚠ this node's packet filter admits no peer — scanning this will hang until your tailnet" >&2
-      echo "  policy grants access, or another device joins the tailnet. See 'collie-ctl.sh status'." >&2
+      echo "  policy grants access, or another device joins the tailnet. See 'ginger-ctl.sh status'." >&2
     fi
   fi
   "$BUN" run "${PLUGIN_ROOT}/scripts/qr.ts" "$url"
@@ -1141,10 +1141,10 @@ cmd_qr() {
 
 cmd_logs() {
   if have_systemd; then journalctl --user -u "$UNIT" -n "${1:-50}" --no-pager
-  else tail -n "${1:-50}" "${CONFIG_DIR}/collie.log" 2>/dev/null || echo "(no log)"; fi
+  else tail -n "${1:-50}" "${CONFIG_DIR}/ginger.log" 2>/dev/null || echo "(no log)"; fi
 }
 
-cmd_version() { collie_version; }
+cmd_version() { ginger_version; }
 
 # Fire a one-off Web Push to every subscribed device — verify push end-to-end without waiting for an
 # agent to actually block. Delegates to scripts/push-test.ts, which reuses the bridge's Push class;
@@ -1166,7 +1166,7 @@ cmd_push_keys() {
   "$BUN" run "${PLUGIN_ROOT}/scripts/push-keys.ts" "${CONFIG_DIR}/.env" "$@"
 }
 
-# Sourced (by scripts/collie-ctl.test.sh) rather than run: define the functions and stop before the
+# Sourced (by scripts/ginger-ctl.test.sh) rather than run: define the functions and stop before the
 # dispatch, so a test can call one function in isolation with its dependencies stubbed out.
 if [ "${BASH_SOURCE[0]}" != "$0" ]; then
   return 0
@@ -1190,5 +1190,5 @@ case "${1:-}" in
   push-keys) shift || true; cmd_push_keys "$@" ;;
   push-test) shift || true; cmd_push_test "$@" ;;
   logs)    cmd_logs "${2:-50}" ;;
-  *) echo "usage: collie-ctl.sh {start|stop|restart|uninstall|update|version|push-keys|push-test|build|serve|unserve|status|url|qr|logs}" >&2; exit 2 ;;
+  *) echo "usage: ginger-ctl.sh {start|stop|restart|uninstall|update|version|push-keys|push-test|build|serve|unserve|status|url|qr|logs}" >&2; exit 2 ;;
 esac

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ import { loadConfig } from "./config.ts";
 
 const dirs: string[] = [];
 async function tempCfg() {
-  const stateDir = await mkdtemp(join(tmpdir(), "collie-snooze-"));
+  const stateDir = await mkdtemp(join(tmpdir(), "ginger-snooze-"));
   dirs.push(stateDir);
   return { ...loadConfig(), stateDir };
 }

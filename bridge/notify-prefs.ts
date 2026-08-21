@@ -1,4 +1,4 @@
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Config } from "./config.ts";
 import type { AgentStatus } from "./types.ts";
@@ -16,7 +16,7 @@ export interface NotifyPrefs {
   blocked: boolean;
   /** Push when an agent finishes its task. Default off. */
   done: boolean;
-  /** Push when a newer Collie release is available. Default on — the off-switch for update alerts,
+  /** Push when a newer Ginger release is available. Default on — the off-switch for update alerts,
    *  which otherwise bypass snooze (an update isn't quiet-hours material). Not an agent status, so it
    *  never flows through {@link isNotifiable}; the update monitor reads it directly. */
   updates: boolean;
@@ -47,7 +47,7 @@ export class NotifyPrefsStore {
 
   async load(): Promise<void> {
     try {
-      this.prefs = coerceNotifyPrefs(await Bun.file(this.file).json());
+      this.prefs = coerceNotifyPrefs(await JSON.parse(await readFile(this.file, "utf8")));
     } catch {
       /* none saved yet — keep defaults */
     }

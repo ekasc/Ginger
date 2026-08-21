@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
@@ -30,14 +30,14 @@ describe("toPipeName", () => {
 describe("dialHerdr over a live endpoint (node:net dialer, both platforms)", () => {
   // POSIX needs a real filesystem path for the AF_UNIX socket; win32 pipe names are namespaced and
   // need no temp dir at all. Cleaned up either way.
-  const dir = process.platform === "win32" ? null : mkdtempSync(join(tmpdir(), "collie-dial-"));
+  const dir = process.platform === "win32" ? null : mkdtempSync(join(tmpdir(), "ginger-dial-"));
   afterAll(() => {
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
 
   const pipeFor = (tag: string) =>
     dir === null
-      ? `\\\\.\\pipe\\collie-dial-test-${process.pid}-${tag}`
+      ? `\\\\.\\pipe\\ginger-dial-test-${process.pid}-${tag}`
       : join(dir, `${tag}.sock`);
 
   /** One-connection line server: waits for a request line, replies with `chunks`, then closes. */
@@ -135,13 +135,15 @@ describe("dialHerdr over a live endpoint (node:net dialer, both platforms)", () 
   // server here refuses to read for a beat, which fills the kernel buffer and forces the short write
   // on any machine; a truncated request would hang until the assertion's own await gives up.
   //
-  // Both dial modes run it: "bun" is the deployed path and the one that was broken, "net" is the
-  // Windows path, whose node:net write() queues instead of short-writing — this keeps that claim
-  // honest rather than merely asserted in a comment.
-  const modes: Array<"bun" | "net"> = process.platform === "win32" ? ["net"] : ["bun", "net"];
-  for (const mode of modes) {
-    test(`a payload far past the short-write threshold arrives whole (${mode} dialer)`, async () => {
-      const pipe = pipeFor(`backpressure-${mode}`);
+  // The regression this pins: the old Bun socket accepted only what the socket had room for and
+  // returned that count — the tail was the caller's problem. Discarding it truncated long requests
+  // (~219 KB was where it started biting), and since Herdr's RPC is one-shot the server then waits
+  // for a newline that never arrives, so the call died on a timeout instead of doing anything. The
+  // server here refuses to read for a beat, which fills the kernel buffer; node:net's write()
+  // queues instead of short-writing, and this test keeps that claim honest rather than merely
+  // asserted in a comment.
+  test("a payload far past the short-write threshold arrives whole", async () => {
+    const pipe = pipeFor("backpressure");
       // ~1 MB of distinguishable, newline-free filler: a lost tail is a length mismatch AND a
       // content mismatch, so a partial reassembly can't accidentally pass.
       const filler = "0123456789abcdef".repeat(64 * 1024);
@@ -195,7 +197,7 @@ describe("dialHerdr over a live endpoint (node:net dialer, both platforms)", () 
               clearTimeout(timer);
               once(() => reject(new Error("closed before a full reply line")));
             },
-          }, mode)
+          }, "net")
             .then((s) => s.write(request))
             .catch((err) => once(() => reject(err)));
         });
@@ -208,8 +210,7 @@ describe("dialHerdr over a live endpoint (node:net dialer, both platforms)", () 
       } finally {
         server.close();
       }
-    }, 15000);
-  }
+  }, 15000);
 
   test("onDial cancel settles the promise instead of leaving it pending", async () => {
     let cancel: (() => void) | null = null;

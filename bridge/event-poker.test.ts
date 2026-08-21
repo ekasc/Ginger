@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 import { buildSubscriptions, EventPoker, sameIdSet, type Subscription } from "./event-poker.ts";
 import type { HerdrClient } from "./herdr-client.ts";

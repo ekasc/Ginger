@@ -1,4 +1,4 @@
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Config } from "./config.ts";
 
@@ -7,7 +7,7 @@ import type { Config } from "./config.ts";
 // Subscriptions are persisted to the state dir so they survive restarts, and there are exactly three
 // ways a row leaves that file: the push service disowns it mid-send (404/410, or EVICT_AFTER
 // same-origin-witnessed failures — see broadcast()), the device that owns it registers a successor
-// (SubscriptionMeta.replaces), or an operator drops it by hand (`collie push forget`). The first
+// (SubscriptionMeta.replaces), or an operator drops it by hand (`ginger push forget`). The first
 // alone is not enough, which is issue #104: a subscription orphaned by a service-worker
 // re-registration was never `unsubscribe()`d, so the push service has no reason to reject it and it
 // accumulates forever, answering 201 to nobody. Hence the other two.
@@ -71,13 +71,13 @@ function coerceStored(v: unknown): StoredSubscription | null {
 // default TTL and NO collapse key, so an offline device replays every queued herd update on reconnect.
 //   • `topic` is a collapse key — the push service keeps only the LATEST message per device with this
 //     topic, so a reconnecting phone gets one current summary instead of a burst of stale ones. Must
-//     match [A-Za-z0-9_-] and be ≤32 chars ("collie-herd" is valid) — and, for Apple, must also be a
+//     match [A-Za-z0-9_-] and be ≤32 chars ("ginger-herd" is valid) — and, for Apple, must also be a
 //     LENGTH BASE64 CAN PRODUCE: never ≡ 1 (mod 4). RFC 8030 §5.4 only calls the topic URL-safe
 //     base64; Apple enforces that by decoding it, while FCM and Mozilla treat it as opaque. A
 //     13-character topic decodes nowhere (base64 turns 3 bytes into 4 chars, so a trailing group of
 //     one is impossible) and APNs answers 400 `{"reason":"BadWebPushTopic"}` for every endpoint.
-//     Measured, not inferred: "collie-update" (13) and "collie-herdab" (13) both fail, while
-//     "collie-updat" (12), "collie-herd" (11) and "collie-updates" (14) all succeed — so it is the
+//     Measured, not inferred: "ginger-update" (13) and "ginger-herdab" (13) both fail, while
+//     "ginger-updat" (12), "ginger-herd" (11) and "ginger-updates" (14) all succeed — so it is the
 //     arithmetic, not a length cap and not the wording. `topicIsSendable` pins this below.
 //   • `TTL` (seconds) bounds how long the service holds an undelivered message: 6h is long enough to
 //     reach a briefly-offline phone but short enough that a day-old "needs you" doesn't resurface.
@@ -91,13 +91,13 @@ function coerceStored(v: unknown): StoredSubscription | null {
 //     `clear` leaves a handled alert on your lock screen, the exact thing the coordinator exists to
 //     prevent. It costs battery (high urgency punches through power-saving), which is the right trade
 //     for "an agent is waiting on you" and NOT for the update notice below.
-const SEND_OPTIONS = { TTL: 21_600, topic: "collie-herd", urgency: "high" } as const;
+const SEND_OPTIONS = { TTL: 21_600, topic: "ginger-herd", urgency: "high" } as const;
 // Update-available pushes ride their OWN collapse topic (and a longer TTL). The `topic` — NOT the
-// client-side `tag` — is the push service's collapse key: sharing "collie-herd" would make an offline
+// client-side `tag` — is the push service's collapse key: sharing "ginger-herd" would make an offline
 // device's queued herd summary and an update push silently overwrite each other. 3-day TTL, since an
 // update stays relevant far longer than a transient "needs you". The trailing "s" is not a typo:
-// "collie-update" is 13 characters, which Apple refuses outright — see the base64 note above.
-const UPDATE_SEND_OPTIONS = { TTL: 259_200, topic: "collie-updates" } as const;
+// "ginger-update" is 13 characters, which Apple refuses outright — see the base64 note above.
+const UPDATE_SEND_OPTIONS = { TTL: 259_200, topic: "ginger-updates" } as const;
 
 /** Whether a collapse topic is one every push service will accept: RFC 8030's alphabet and 32-char
  *  ceiling, plus the length base64 can actually produce (Apple decodes it; ≡ 1 mod 4 is impossible).
@@ -246,7 +246,7 @@ export class Push {
   }
 
   /**
-   * The persisted rows, for the operator-facing `collie push list`. Read-only and metadata-only:
+   * The persisted rows, for the operator-facing `ginger push list`. Read-only and metadata-only:
    * the keys are a sending credential and have no business on a terminal.
    */
   listSubscriptions(): ReadonlyArray<{ endpoint: string; createdAt?: string; userAgent?: string }> {
@@ -365,14 +365,14 @@ export class Push {
 
   /**
    * Read the persisted file into memory. `init()` calls this once push is known to be live; the CLI
-   * calls it DIRECTLY, without VAPID, because `collie push list` / `push forget` are precisely what
+   * calls it DIRECTLY, without VAPID, because `ginger push list` / `push forget` are precisely what
    * an operator runs when push is off or misconfigured — the store is a file, not a capability.
    *
    * This and {@link save} are the only reader and the only writer of `push-subscriptions.json`.
    */
   async loadStore(): Promise<void> {
     try {
-      const raw: unknown = await Bun.file(this.file).json();
+      const raw: unknown = await JSON.parse(await readFile(this.file, "utf8"));
       if (!Array.isArray(raw)) return;
       for (const item of raw) {
         const row = coerceStored(item);

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { createPublicKey } from "node:crypto";
 
 import {
@@ -44,67 +44,67 @@ describe("generateVapidKeys", () => {
 
 describe("readEnvVar", () => {
   test("reads a live assignment and ignores a commented placeholder", () => {
-    expect(readEnvVar("# COLLIE_VAPID_PUBLIC=\nCOLLIE_VAPID_PUBLIC=abc\n", "COLLIE_VAPID_PUBLIC")).toBe("abc");
-    expect(readEnvVar("# COLLIE_VAPID_PUBLIC=old\n", "COLLIE_VAPID_PUBLIC")).toBeUndefined();
+    expect(readEnvVar("# GINGER_VAPID_PUBLIC=\nGINGER_VAPID_PUBLIC=abc\n", "GINGER_VAPID_PUBLIC")).toBe("abc");
+    expect(readEnvVar("# GINGER_VAPID_PUBLIC=old\n", "GINGER_VAPID_PUBLIC")).toBeUndefined();
   });
 
   test("an empty assignment is not a value", () => {
-    expect(readEnvVar("COLLIE_VAPID_PUBLIC=\n", "COLLIE_VAPID_PUBLIC")).toBeUndefined();
+    expect(readEnvVar("GINGER_VAPID_PUBLIC=\n", "GINGER_VAPID_PUBLIC")).toBeUndefined();
   });
 
   test("the last assignment wins, as bash would have it", () => {
-    expect(readEnvVar("COLLIE_VAPID_PUBLIC=one\nCOLLIE_VAPID_PUBLIC=two\n", "COLLIE_VAPID_PUBLIC")).toBe("two");
+    expect(readEnvVar("GINGER_VAPID_PUBLIC=one\nGINGER_VAPID_PUBLIC=two\n", "GINGER_VAPID_PUBLIC")).toBe("two");
   });
 });
 
 describe("mergeEnv", () => {
   test("appends to a file that has no VAPID lines, keeping what was there", () => {
-    const out = mergeEnv("COLLIE_PORT=8787\n", { COLLIE_VAPID_PUBLIC: "pub" });
-    expect(out).toContain("COLLIE_PORT=8787");
-    expect(out).toContain("COLLIE_VAPID_PUBLIC=pub");
+    const out = mergeEnv("GINGER_PORT=8787\n", { GINGER_VAPID_PUBLIC: "pub" });
+    expect(out).toContain("GINGER_PORT=8787");
+    expect(out).toContain("GINGER_VAPID_PUBLIC=pub");
     expect(out.endsWith("\n")).toBe(true);
     expect(out.endsWith("\n\n")).toBe(false);
   });
 
   test("takes over a commented placeholder in place rather than appending below it", () => {
-    const out = mergeEnv("# --- Web Push ---\n# COLLIE_VAPID_PUBLIC=\n# COLLIE_VAPID_PRIVATE=\n", {
-      COLLIE_VAPID_PUBLIC: "pub",
+    const out = mergeEnv("# --- Web Push ---\n# GINGER_VAPID_PUBLIC=\n# GINGER_VAPID_PRIVATE=\n", {
+      GINGER_VAPID_PUBLIC: "pub",
     });
-    expect(out.split("\n")[1]).toBe("COLLIE_VAPID_PUBLIC=pub");
-    expect(out).toContain("# COLLIE_VAPID_PRIVATE=");
+    expect(out.split("\n")[1]).toBe("GINGER_VAPID_PUBLIC=pub");
+    expect(out).toContain("# GINGER_VAPID_PRIVATE=");
   });
 
   test("leaves no second copy of a key it replaced", () => {
-    const out = mergeEnv("COLLIE_VAPID_PRIVATE=old\nCOLLIE_PORT=1\n# COLLIE_VAPID_PRIVATE=older\n", {
-      COLLIE_VAPID_PRIVATE: "new",
+    const out = mergeEnv("GINGER_VAPID_PRIVATE=old\nGINGER_PORT=1\n# GINGER_VAPID_PRIVATE=older\n", {
+      GINGER_VAPID_PRIVATE: "new",
     });
-    expect(out.match(/COLLIE_VAPID_PRIVATE/g)?.length).toBe(1);
-    expect(out).toContain("COLLIE_VAPID_PRIVATE=new");
-    expect(out).toContain("COLLIE_PORT=1");
+    expect(out.match(/GINGER_VAPID_PRIVATE/g)?.length).toBe(1);
+    expect(out).toContain("GINGER_VAPID_PRIVATE=new");
+    expect(out).toContain("GINGER_PORT=1");
   });
 
   test("replaces an `export`-prefixed assignment instead of appending beside it", () => {
-    const out = mergeEnv("export COLLIE_VAPID_PRIVATE=old\n", { COLLIE_VAPID_PRIVATE: "new" });
-    expect(out.match(/COLLIE_VAPID_PRIVATE/g)?.length).toBe(1);
+    const out = mergeEnv("export GINGER_VAPID_PRIVATE=old\n", { GINGER_VAPID_PRIVATE: "new" });
+    expect(out.match(/GINGER_VAPID_PRIVATE/g)?.length).toBe(1);
     expect(out).not.toContain("old");
   });
 
   test("creates a file from nothing", () => {
-    const out = mergeEnv("", { COLLIE_VAPID_SUBJECT: DEFAULT_SUBJECT });
-    expect(out).toContain(`COLLIE_VAPID_SUBJECT=${DEFAULT_SUBJECT}`);
+    const out = mergeEnv("", { GINGER_VAPID_SUBJECT: DEFAULT_SUBJECT });
+    expect(out).toContain(`GINGER_VAPID_SUBJECT=${DEFAULT_SUBJECT}`);
   });
 });
 
 describe("validateSubject", () => {
   test("accepts the two forms RFC 8292 names", () => {
     expect(validateSubject("mailto:me@example.com")).toBe("mailto:me@example.com");
-    expect(validateSubject("https://example.com/collie")).toBe("https://example.com/collie");
+    expect(validateSubject("https://example.com/ginger")).toBe("https://example.com/ginger");
   });
 
   // The allowlist exists because this value has two consumers that read punctuation differently:
   // bash sources the .env (so `;` `&` backtick `$` are code) and systemd's EnvironmentFile= does not.
   // Every case below is one the old blocklist let through — `https://x/;id` in particular would have
-  // run `id` on every collie-ctl.sh invocation, and handed the bridge a different subject than bash.
+  // run `id` on every ginger-ctl.sh invocation, and handed the bridge a different subject than bash.
   test("rejects anything bash would read as more than a value", () => {
     for (const bad of [
       "me@example.com",
@@ -118,7 +118,7 @@ describe("validateSubject", () => {
       "https://x/$(id)",
       "https://x/~root",
       "https://x/(id)",
-      "https://x/\nCOLLIE_TRUSTED_USER=",
+      "https://x/\nGINGER_TRUSTED_USER=",
     ]) {
       expect(() => validateSubject(bad)).toThrow();
     }

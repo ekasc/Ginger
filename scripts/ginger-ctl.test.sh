@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lifecycle tests for scripts/collie-ctl.sh — the first coverage the control script has ever had.
+# Lifecycle tests for scripts/ginger-ctl.sh — the first coverage the control script has ever had.
 # Everything the script shells out to (tailscale, systemctl) is faked on a scratch PATH, with a
 # throwaway $HOME and config dir, so these run anywhere and touch nothing real.
 set -euo pipefail
@@ -22,13 +22,13 @@ unset "${!GIT_@}" 2>/dev/null || true
 # `GIT_DIR` exported. It has to run the REAL line above rather than a copy of the idiom — a guard
 # that is only tested through a duplicate of itself is not tested at all — so the probe sits here,
 # immediately after it, and does the one thing that used to reach out and wreck the caller's repo.
-if [ -n "${COLLIE_HERMETIC_PROBE:-}" ]; then
-  git -C "$COLLIE_HERMETIC_PROBE" init -q
+if [ -n "${GINGER_HERMETIC_PROBE:-}" ]; then
+  git -C "$GINGER_HERMETIC_PROBE" init -q
   exit 0
 fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CTL="${ROOT}/scripts/collie-ctl.sh"
+CTL="${ROOT}/scripts/ginger-ctl.sh"
 BASE_PATH="$PATH"
 TMP_ROOT="$(mktemp -d)"
 
@@ -120,31 +120,31 @@ EOF
   chmod +x "${BIN_DIR}/tailscale"
 }
 
-# Publishing must move cleanly between ports and modes, and must never clobber a root mount Collie
+# Publishing must move cleanly between ports and modes, and must never clobber a root mount Ginger
 # didn't create.
 test_tailscale_cutovers_and_collisions() {
   setup_case tailscale
   install_fake_tailscale
 
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SERVE_MODE=http
-COLLIE_PORT=8787
+GINGER_SERVE_MODE=http
+GINGER_PORT=8787
 EOF
   run_ctl serve > "${CASE_DIR}/start-8787.out"
   assert_eq "$(cat "${CONFIG_DIR}/tailscale-managed-handler")" \
     'http:8787|host.example:8787|http://127.0.0.1:8787'
 
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SERVE_MODE=http
-COLLIE_PORT=9999
+GINGER_SERVE_MODE=http
+GINGER_PORT=9999
 EOF
   run_ctl serve > "${CASE_DIR}/start-9999.out"
   assert_eq "$(cat "${CONFIG_DIR}/tailscale-managed-handler")" \
     'http:9999|host.example:9999|http://127.0.0.1:9999'
 
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SKIP_SERVE=1
-COLLIE_PORT=9999
+GINGER_SKIP_SERVE=1
+GINGER_PORT=9999
 EOF
   run_ctl serve > "${CASE_DIR}/to-proxy.out"
   [ ! -e "${CONFIG_DIR}/tailscale-managed-handler" ] || fail "Tailscale ownership survived proxy cutover"
@@ -153,8 +153,8 @@ EOF
   collision='{"TCP":{"8787":{"HTTP":true}},"Web":{"host.example:8787":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7000"}}}}}'
   printf '%s\n' "$collision" > "$TS_STATUS"
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SERVE_MODE=http
-COLLIE_PORT=8787
+GINGER_SERVE_MODE=http
+GINGER_PORT=8787
 EOF
   if run_ctl serve > "${CASE_DIR}/collision.out" 2>&1; then
     fail "unowned Tailscale root collision was overwritten"
@@ -172,8 +172,8 @@ EOF
   opposite_http='{"TCP":{"443":{"HTTP":true}},"Web":{"host.example:443":{"Handlers":{"/other":{"Proxy":"http://127.0.0.1:7003"}}}}}'
   printf '%s\n' "$opposite_http" > "$TS_STATUS"
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SERVE_MODE=https
-COLLIE_PORT=8787
+GINGER_SERVE_MODE=https
+GINGER_PORT=8787
 EOF
   if run_ctl serve > "${CASE_DIR}/opposite-http.out" 2>&1; then
     fail "HTTPS publication replaced an unrelated HTTP sibling listener"
@@ -182,8 +182,8 @@ EOF
   [ ! -e "${CONFIG_DIR}/tailscale-managed-handler" ] || fail "protocol mismatch created ownership state"
 
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SERVE_MODE=http
-COLLIE_PORT=8787
+GINGER_SERVE_MODE=http
+GINGER_PORT=8787
 EOF
 
   # Once we own a root, someone replacing it out from under us must stop teardown cold: removing a
@@ -194,8 +194,8 @@ EOF
   protocol_replacement='{"TCP":{"8787":{"HTTPS":true}},"Web":{"host.example:8787":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8787"}}}}}'
   printf '%s\n' "$protocol_replacement" > "$TS_STATUS"
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SKIP_SERVE=1
-COLLIE_PORT=8787
+GINGER_SKIP_SERVE=1
+GINGER_PORT=8787
 EOF
   if run_ctl serve > "${CASE_DIR}/protocol-replacement.out" 2>&1; then
     fail "protocol-only Tailscale root replacement was removed"
@@ -205,8 +205,8 @@ EOF
   replacement='{"TCP":{"8787":{"HTTP":true}},"Web":{"host.example:8787":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7001"}}}}}'
   printf '%s\n' "$replacement" > "$TS_STATUS"
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SKIP_SERVE=1
-COLLIE_PORT=8787
+GINGER_SKIP_SERVE=1
+GINGER_PORT=8787
 EOF
   if run_ctl serve > "${CASE_DIR}/replacement.out" 2>&1; then
     fail "externally replaced Tailscale root was removed"
@@ -225,7 +225,7 @@ test_missing_tailscale_cli() {
   printf '#!/bin/sh\nexit 0\n' > "${BIN_DIR}/bun"
   chmod +x "${BIN_DIR}/bun"
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_PORT=8787
+GINGER_PORT=8787
 EOF
 
   set +e
@@ -245,7 +245,7 @@ EOF
 }
 
 # If the ownership record can't be deleted, teardown must report failure and KEEP the record —
-# dropping it would orphan a live mapping with nothing left that knows Collie owns it.
+# dropping it would orphan a live mapping with nothing left that knows Ginger owns it.
 test_state_delete_failures() {
   setup_case state-delete-failures
   cat > "${BIN_DIR}/tailscale" <<'EOF'
@@ -286,23 +286,23 @@ EOF
   bash "$harness" > "${CASE_DIR}/delete-failure.out" 2>&1
 }
 
-# An install that predates ownership tracking has Collie's OWN root mount and no record of it.
+# An install that predates ownership tracking has Ginger's OWN root mount and no record of it.
 # Publishing must adopt that mount, not refuse it — refusing breaks start/restart/update on every
 # deployment that upgrades into this feature.
-test_adopts_preexisting_collie_mount() {
+test_adopts_preexisting_ginger_mount() {
   setup_case adopt-preexisting
   install_fake_tailscale
 
   local preexisting='{"TCP":{"8787":{"HTTP":true}},"Web":{"host.example:8787":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8787"}}}}}'
   printf '%s\n' "$preexisting" > "$TS_STATUS"
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SERVE_MODE=http
-COLLIE_PORT=8787
+GINGER_SERVE_MODE=http
+GINGER_PORT=8787
 EOF
   [ ! -e "${CONFIG_DIR}/tailscale-managed-handler" ] || fail "fixture already had ownership state"
 
   run_ctl serve > "${CASE_DIR}/adopt-http.out" 2>&1 ||
-    fail "serve refused to adopt Collie's own pre-existing HTTP mount"
+    fail "serve refused to adopt Ginger's own pre-existing HTTP mount"
   assert_eq "$(cat "${CONFIG_DIR}/tailscale-managed-handler")" \
     'http:8787|host.example:8787|http://127.0.0.1:8787'
 
@@ -311,10 +311,10 @@ EOF
   install_fake_tailscale
   printf '%s\n' '{"TCP":{"443":{"HTTPS":true}},"Web":{"host.example:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8787"}}}}}' > "$TS_STATUS"
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_PORT=8787
+GINGER_PORT=8787
 EOF
   run_ctl serve > "${CASE_DIR}/adopt-https.out" 2>&1 ||
-    fail "serve refused to adopt Collie's own pre-existing HTTPS mount"
+    fail "serve refused to adopt Ginger's own pre-existing HTTPS mount"
   assert_eq "$(cat "${CONFIG_DIR}/tailscale-managed-handler")" \
     'https:443|host.example:443|http://127.0.0.1:8787'
 
@@ -325,8 +325,8 @@ EOF
   foreign='{"TCP":{"8787":{"HTTP":true}},"Web":{"host.example:8787":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7000"}}}}}'
   printf '%s\n' "$foreign" > "$TS_STATUS"
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_SERVE_MODE=http
-COLLIE_PORT=8787
+GINGER_SERVE_MODE=http
+GINGER_PORT=8787
 EOF
   if run_ctl serve > "${CASE_DIR}/adopt-foreign.out" 2>&1; then
     fail "adoption swallowed a foreign root mount"
@@ -365,7 +365,7 @@ EOF
 #
 # The load-bearing assertion is the negative one. launchd has no `EnvironmentFile=`, so the obvious
 # port bakes the sourced .env into the plist's EnvironmentVariables — but .env is mode 600 and may hold
-# COLLIE_VAPID_PRIVATE while the plist has to stay readable, so that would copy a Web Push signing key
+# GINGER_VAPID_PRIVATE while the plist has to stay readable, so that would copy a Web Push signing key
 # into a readable file. The seeded secret must appear nowhere in the plist.
 #
 # `have_launchd` is stubbed rather than left to `uname`: CI runs ubuntu-latest, where it is false, and
@@ -373,12 +373,12 @@ EOF
 test_launchd_agent_lifecycle() {
   setup_case launchd-agent
   cat > "${CONFIG_DIR}/.env" <<'EOF'
-COLLIE_PORT=8787
-COLLIE_VAPID_PRIVATE=super-secret-signing-key
+GINGER_PORT=8787
+GINGER_VAPID_PRIVATE=super-secret-signing-key
 EOF
-  local plist="${HOME_DIR}/Library/LaunchAgents/herdr.collie.plist"
+  local plist="${HOME_DIR}/Library/LaunchAgents/herdr.ginger.plist"
   local kill_calls="${CASE_DIR}/kill.calls"
-  printf '4242\n' > "${CONFIG_DIR}/collie.pid"
+  printf '4242\n' > "${CONFIG_DIR}/ginger.pid"
 
   local harness="${CASE_DIR}/start-stop.sh"
   cat > "$harness" <<EOF
@@ -406,18 +406,18 @@ cmd_start
 cmd_stop
 # A pid the OS has recycled to an unrelated process must NOT be signalled — but the stale record
 # still has to go, or it would be re-examined on every future start.
-printf '4243\n' > "${CONFIG_DIR}/collie.pid"
+printf '4243\n' > "${CONFIG_DIR}/ginger.pid"
 stop_pidfile_process
-[ -e "${CONFIG_DIR}/collie.pid" ] && exit 81
+[ -e "${CONFIG_DIR}/ginger.pid" ] && exit 81
 # Invalid pidfile contents are removed but must never reach the kill builtin.
-printf '%s\n' 'not-a-pid' > "${CONFIG_DIR}/collie.pid"
+printf '%s\n' 'not-a-pid' > "${CONFIG_DIR}/ginger.pid"
 stop_pidfile_process
 EOF
   bash "$harness" > "${CASE_DIR}/launchd.out" 2>&1 ||
     fail "cmd_start/cmd_stop failed on the launchd path"
 
   [ -f "$plist" ] || fail "start did not write a LaunchAgent plist"
-  [ ! -e "${CONFIG_DIR}/collie.pid" ] || fail "launchd migration left the legacy pidfile behind"
+  [ ! -e "${CONFIG_DIR}/ginger.pid" ] || fail "launchd migration left the legacy pidfile behind"
   # Exactly one signal, to the pid that was still the bridge. 4243 (recycled to something else) and
   # the malformed record must not appear — a stale pidfile must not kill an unrelated process.
   assert_eq "$(cat "$kill_calls")" '-- 4242'
@@ -440,8 +440,8 @@ EOF
 
   local calls; calls="$(cat "$LAUNCHCTL_CALLS")"
   assert_contains "$calls" "bootstrap gui/$(id -u) ${plist}"
-  assert_contains "$calls" "bootout gui/$(id -u)/herdr.collie"
-  assert_contains "$calls" "disable gui/$(id -u)/herdr.collie"
+  assert_contains "$calls" "bootout gui/$(id -u)/herdr.ginger"
+  assert_contains "$calls" "disable gui/$(id -u)/herdr.ginger"
 
   # `start` must be idempotent: bootstrap on an already-loaded label errors, so it boots out first.
   assert_eq "$(grep -c '^bootout ' <<<"$calls")" 2
@@ -468,7 +468,7 @@ EOF
   # The `disable` cmd_stop wrote outlives the plist, so uninstall must clear it — otherwise a later
   # reinstall inherits a disabled label whose `start` only recovers by re-enabling.
   local teardown_calls; teardown_calls="$(cat "$LAUNCHCTL_CALLS")"
-  assert_contains "$teardown_calls" "enable gui/$(id -u)/herdr.collie"
+  assert_contains "$teardown_calls" "enable gui/$(id -u)/herdr.ginger"
   assert_eq "$(grep -c '^enable ' <<<"$teardown_calls")" 1
 }
 
@@ -488,7 +488,7 @@ source "$CTL"
 have_systemd() { return 1; }
 have_launchd() { return 0; }
 bridge_ready() { return 0; }
-collie_version() { echo "test"; }
+ginger_version() { echo "test"; }
 bridge_url() { echo "https://host.example"; }
 
 # Loaded and running: launchd prints a pid line.
@@ -505,14 +505,14 @@ print_status_banner
 
 # Not loaded, but a pidfile: the unsupervised fallback (bootstrap refused). A bridge IS serving, so
 # the banner must say so rather than reading as "nothing is up".
-printf '4242\n' > "${CONFIG_DIR}/collie.pid"
+printf '4242\n' > "${CONFIG_DIR}/ginger.pid"
 print_status_banner
 EOF
   bash "$harness" > "${CASE_DIR}/status.out" 2>&1 || fail "print_status_banner failed on the launchd path"
   local out; out="$(cat "${CASE_DIR}/status.out")"
-  assert_contains "$out" 'launchd (herdr.collie) · active (pid 4242)'
-  assert_contains "$out" 'launchd (herdr.collie) · loaded, not running'
-  assert_contains "$out" 'launchd (herdr.collie) · not loaded'
+  assert_contains "$out" 'launchd (herdr.ginger) · active (pid 4242)'
+  assert_contains "$out" 'launchd (herdr.ginger) · loaded, not running'
+  assert_contains "$out" 'launchd (herdr.ginger) · not loaded'
   assert_contains "$out" 'pid 4242 (unsupervised — launchd bootstrap refused)'
   # The pid must appear exactly once on its line — not "active (pid 4242)4242".
   case "$out" in
@@ -537,7 +537,7 @@ export PATH="$BIN_DIR:$BASE_PATH"
 source "$CTL"
 have_systemd() { return 1; }
 have_launchd() { return 1; }
-collie_version() { echo "test"; }
+ginger_version() { echo "test"; }
 bridge_url() { echo "https://host.example"; }
 bridge_ready() { return 0; }
 
@@ -629,16 +629,16 @@ test_qr_subcommand() {
   assert_contains "$out" "█"
 
   # Variant C/E with a public URL: still a phone-typeable URL, so still worth a QR.
-  out="$(COLLIE_SKIP_SERVE=1 COLLIE_PUBLIC_URL=https://collie.example.com run_ctl qr)" ||
+  out="$(GINGER_SKIP_SERVE=1 GINGER_PUBLIC_URL=https://ginger.example.com run_ctl qr)" ||
     fail "qr failed on the reverse-proxy path"
-  assert_contains "$out" "https://collie.example.com"
+  assert_contains "$out" "https://ginger.example.com"
   assert_contains "$out" "█"
 
-  # Variant C/E without one: Collie doesn't know the ingress, so there's nothing true to encode.
-  if out="$(COLLIE_SKIP_SERVE=1 run_ctl qr 2>&1)"; then
-    fail "qr invented a URL under COLLIE_SKIP_SERVE=1"
+  # Variant C/E without one: Ginger doesn't know the ingress, so there's nothing true to encode.
+  if out="$(GINGER_SKIP_SERVE=1 run_ctl qr 2>&1)"; then
+    fail "qr invented a URL under GINGER_SKIP_SERVE=1"
   fi
-  assert_contains "$out" "COLLIE_PUBLIC_URL is unset"
+  assert_contains "$out" "GINGER_PUBLIC_URL is unset"
 
   # A front door nothing can reach still gets its QR — the code is fine, the tailnet policy isn't —
   # but the warning has to reach stderr, or the operator scans a dead end and blames the code.
@@ -711,7 +711,7 @@ EOF
   # Transient: the window closes on the second try, and `start` reports success like any other.
   install_flaky_launchctl 1
   bash "$harness" > "${CASE_DIR}/retry.out" 2>&1 || fail "start gave up on a transient bootstrap failure"
-  assert_contains "$(cat "${CASE_DIR}/retry.out")" 'bridge started (launchd: herdr.collie)'
+  assert_contains "$(cat "${CASE_DIR}/retry.out")" 'bridge started (launchd: herdr.ginger)'
   assert_eq "$(grep -c '^bootstrap ' "$LAUNCHCTL_CALLS")" 2
 
   # Permanent: EIO is also how launchd reports "gui/<uid> doesn't exist", which is every Mac
@@ -730,7 +730,7 @@ EOF
   case "$out" in
     *"bridge started (launchd:"*) fail "reported a launchd start after bootstrap failed" ;;
   esac
-  [ -f "${CONFIG_DIR}/collie.pid" ] || fail "the unsupervised fallback left no pidfile to stop later"
+  [ -f "${CONFIG_DIR}/ginger.pid" ] || fail "the unsupervised fallback left no pidfile to stop later"
   assert_eq "$(grep -c '^bootstrap ' "$LAUNCHCTL_CALLS")" 3
 }
 
@@ -823,7 +823,7 @@ EOF
   assert_contains "$(cat "${CASE_DIR}/build.out")" 'bun not found'
 }
 
-# ── update: the checkout can be in either of the two shapes Collie is installed in ───────────────
+# ── update: the checkout can be in either of the two shapes Ginger is installed in ───────────────
 #
 # `herdr plugin install` does NOT clone: it runs `git init` + `git fetch --depth 1 origin HEAD` +
 # `git checkout --detach FETCH_HEAD`, so the plugin lives in a detached, shallow checkout with no
@@ -831,11 +831,11 @@ EOF
 # which is issue #63 — the turnkey install could never self-update. These stage both shapes for real,
 # against a local origin, and drive the actual git logic.
 # `core.hooksPath=/dev/null` because these sandboxes make real commits: a developer who set
-# `core.hooksPath` globally (Collie's own install-hooks.sh sets it per-repo, but not everyone's does)
+# `core.hooksPath` globally (Ginger's own install-hooks.sh sets it per-repo, but not everyone's does)
 # would otherwise have this repo's pre-commit fire inside a scratch repo that has no
 # scripts/check-version.sh, failing the suite for a reason that has nothing to do with the test.
 git_q() {
-  git -c user.name=collie-test -c user.email=test@example.invalid -c core.hooksPath=/dev/null "$@"
+  git -c user.name=ginger-test -c user.email=test@example.invalid -c core.hooksPath=/dev/null "$@"
 }
 
 # A local origin plus the two checkout shapes. Echoes nothing; sets ORIGIN_DIR.
@@ -880,7 +880,7 @@ EOF
 # fixture tag must be annotated or that half of the parser is never exercised.
 origin_release() {
   printf '%s\n' "$1" > "${ORIGIN_DIR}/VERSION"
-  printf 'id = "herdr.collie"\nversion = "%s"\n' "$1" > "${ORIGIN_DIR}/herdr-plugin.toml"
+  printf 'id = "herdr.ginger"\nversion = "%s"\n' "$1" > "${ORIGIN_DIR}/herdr-plugin.toml"
   git_q -C "$ORIGIN_DIR" add -A
   git_q -C "$ORIGIN_DIR" commit -qm "release $1"
   if [ "${2-}" = "-a" ]; then
@@ -996,8 +996,8 @@ test_update_targets_the_highest_release_in_the_major() {
   assert_eq "$(git -C "$root" rev-parse HEAD)" "$(git -C "$ORIGIN_DIR" rev-parse 'v9.10.0^{commit}')"
   assert_eq "$(cat "${root}/VERSION")" "9.10.0"
   # …and it SAYS the major exists, naming the one command that takes it.
-  assert_contains "$out" "Collie 10.0.0 is out — a NEW MAJOR"
-  assert_contains "$out" "update-major --plugin herdr.collie"
+  assert_contains "$out" "Ginger 10.0.0 is out — a NEW MAJOR"
+  assert_contains "$out" "update-major --plugin herdr.ginger"
 }
 
 # At the top of its major with a major out: nothing to take, said out loud, and nothing moved. This
@@ -1011,8 +1011,8 @@ test_update_holds_at_a_major_boundary() {
 
   local out; out="$(run_update_checkout "$root")" || fail "a routine update at a boundary must succeed: $out"
   assert_contains "$out" "already current — v9.10.0"
-  assert_contains "$out" "Collie 10.0.0 is out — a NEW MAJOR"
-  assert_contains "$out" "herdr plugin action invoke update-major --plugin herdr.collie"
+  assert_contains "$out" "Ginger 10.0.0 is out — a NEW MAJOR"
+  assert_contains "$out" "herdr plugin action invoke update-major --plugin herdr.ginger"
   assert_eq "$(git -C "$root" rev-parse HEAD)" "$at"
 }
 
@@ -1026,14 +1026,14 @@ test_update_major_crosses_exactly_one_major() {
   local root; root="$(stage_managed_at refs/tags/v9.10.0)"
 
   local out; out="$(run_update_checkout "$root" --major)" || fail "update --major failed: $out"
-  assert_contains "$out" "crossing to Collie 10.0.0"
+  assert_contains "$out" "crossing to Ginger 10.0.0"
   assert_eq "$(git -C "$root" rev-parse HEAD)" "$(git -C "$ORIGIN_DIR" rev-parse 'v10.0.0^{commit}')"
   assert_eq "$(cat "${root}/VERSION")" "10.0.0"
   git -C "$root" symbolic-ref -q HEAD >/dev/null 2>&1 &&
     fail "crossing a major must leave the managed checkout detached"
   # And from major 10, `--major` again takes the next one — never two at a time.
   out="$(run_update_checkout "$root" --major)" || fail "second crossing failed: $out"
-  assert_contains "$out" "crossing to Collie 11.0.0"
+  assert_contains "$out" "crossing to Ginger 11.0.0"
 }
 
 # A manifest we cannot read a major out of must never strand the install: fall back to the pre-gate
@@ -1061,7 +1061,7 @@ test_update_refuses_a_major_on_a_linked_clone() {
 
   local out; out="$(run_update_checkout "$root")" || fail "a refusal must still succeed: $out"
   assert_contains "$out" "crosses a MAJOR version"
-  assert_contains "$out" "herdr plugin action invoke update-major --plugin herdr.collie"
+  assert_contains "$out" "herdr plugin action invoke update-major --plugin herdr.ginger"
   assert_contains "$out" "nothing was pulled"
   assert_eq "$(git -C "$root" rev-parse HEAD)" "$at"
 }
@@ -1165,10 +1165,10 @@ test_suite_ignores_an_inherited_git_dir() {
   git_q -C "$victim" commit -qm first
   git_q -C "$victim" worktree add -q "${CASE_DIR}/victim-wt" -b side
 
-  COLLIE_HERMETIC_PROBE="$probe" \
+  GINGER_HERMETIC_PROBE="$probe" \
     GIT_DIR="${victim}/.git/worktrees/victim-wt" \
     GIT_INDEX_FILE="${victim}/.git/worktrees/victim-wt/index" \
-    bash "${ROOT}/scripts/collie-ctl.test.sh"
+    bash "${ROOT}/scripts/ginger-ctl.test.sh"
 
   # The init landed where it was aimed…
   [ -d "${probe}/.git" ] || fail "an inherited GIT_DIR redirected \`git -C … init\` away from its target"
@@ -1192,8 +1192,8 @@ test_push_keys_writes_the_resolved_env() {
 
   local env_file="${CONFIG_DIR}/.env"
   [ -f "$env_file" ] || fail "push-keys did not write ${env_file}"
-  assert_contains "$(cat "$env_file")" "COLLIE_VAPID_PUBLIC="
-  assert_contains "$(cat "$env_file")" "COLLIE_VAPID_SUBJECT=mailto:probe@example.com"
+  assert_contains "$(cat "$env_file")" "GINGER_VAPID_PUBLIC="
+  assert_contains "$(cat "$env_file")" "GINGER_VAPID_SUBJECT=mailto:probe@example.com"
   # A private key is a signing credential; a world-readable moment is a leak.
   assert_eq "$(stat -c '%a' "$env_file" 2>/dev/null || stat -f '%Lp' "$env_file")" "600"
 
@@ -1208,11 +1208,11 @@ test_push_keys_writes_the_resolved_env() {
 
   # A subject is a contact address, not a credential: correcting one must not cost every subscription,
   # so it is the one edit allowed on a configured file without --force.
-  local keys_before; keys_before="$(grep COLLIE_VAPID_PRIVATE "$env_file")"
+  local keys_before; keys_before="$(grep GINGER_VAPID_PRIVATE "$env_file")"
   run_ctl push-keys "mailto:fixed@example.com" > "${CASE_DIR}/subj.out" 2>&1 ||
     fail "push-keys refused a subject-only update: $(cat "${CASE_DIR}/subj.out")"
-  assert_contains "$(cat "$env_file")" "COLLIE_VAPID_SUBJECT=mailto:fixed@example.com"
-  assert_eq "$(grep COLLIE_VAPID_PRIVATE "$env_file")" "$keys_before"
+  assert_contains "$(cat "$env_file")" "GINGER_VAPID_SUBJECT=mailto:fixed@example.com"
+  assert_eq "$(grep GINGER_VAPID_PRIVATE "$env_file")" "$keys_before"
 
   run_ctl push-keys --force > /dev/null 2>&1 || fail "push-keys --force failed"
   [ "$(cat "$env_file")" != "$before" ] || fail "--force left the old keys in place"
@@ -1226,7 +1226,7 @@ test_push_keys_refuses_a_symlinked_env() {
   command -v bun > /dev/null || return 0
 
   local real="${CASE_DIR}/dotfiles-env"
-  printf 'COLLIE_PORT=8787\n' > "$real"
+  printf 'GINGER_PORT=8787\n' > "$real"
   ln -s "$real" "${CONFIG_DIR}/.env"
 
   if run_ctl push-keys > "${CASE_DIR}/link.out" 2>&1; then
@@ -1234,7 +1234,7 @@ test_push_keys_refuses_a_symlinked_env() {
   fi
   assert_contains "$(cat "${CASE_DIR}/link.out")" "symlink"
   [ -L "${CONFIG_DIR}/.env" ] || fail "the symlink was replaced by a regular file"
-  assert_eq "$(cat "$real")" "COLLIE_PORT=8787"
+  assert_eq "$(cat "$real")" "GINGER_PORT=8787"
 }
 
 test_suite_ignores_an_inherited_git_dir
@@ -1243,7 +1243,7 @@ test_push_keys_refuses_a_symlinked_env
 test_tailscale_cutovers_and_collisions
 test_missing_tailscale_cli
 test_state_delete_failures
-test_adopts_preexisting_collie_mount
+test_adopts_preexisting_ginger_mount
 test_serve_failure_does_not_abort_start
 test_launchd_agent_lifecycle
 test_launchd_status_line
@@ -1265,4 +1265,4 @@ test_update_judges_a_clones_own_upstream
 test_update_leaves_a_branch_without_an_upstream_to_git
 test_registry_refresh_skips_a_managed_checkout
 
-echo "collie-ctl lifecycle tests: passed"
+echo "ginger-ctl lifecycle tests: passed"

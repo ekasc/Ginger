@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S pnpm exec tsx
 // Probe every journal adapter against the REAL logs on this machine.
 //
 // The unit tests pin each grammar against builders that mirror the on-disk shape; this answers the
@@ -6,13 +6,13 @@
 // real one (with its unannounced version drift, its odd rows, its size) still parse? Run it after
 // touching an adapter, and on any machine where a journal is unexpectedly empty:
 //
-//   bun scripts/journal-probe.ts
+//   pnpm exec tsx scripts/journal-probe.ts
 //
 // It reads only, prints only counts and roles — never transcript content, so its output is safe to
 // paste into an issue. A harness you don't have installed reports `no logs found`, which is not a
 // failure: exit code is non-zero only when a log EXISTS and the adapter couldn't resolve or parse it.
 
-import { Database } from "bun:sqlite";
+import Database from "better-sqlite3";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -98,19 +98,17 @@ async function candidateRefsUnder(
   root: string,
 ): Promise<{ refs: AgentSessionRef[]; total: number }> {
   if (agent === "opencode") {
-    let db: Database;
+    let db: Database.Database;
     try {
-      db = new Database(join(root, "opencode.db"), { readonly: true });
+      db = new Database(join(root, "opencode.db"), { readonly: true, fileMustExist: true });
     } catch {
       return { refs: [], total: 0 };
     }
     try {
       // Root sessions only — a `parent_id` row is a subagent session, which herdr never reports.
       const rows = db
-        .query<{ id: string }, [number]>(
-          "select id from session where parent_id is null order by time_updated desc limit ?",
-        )
-        .all(MAX_CANDIDATES);
+        .prepare("select id from session where parent_id is null order by time_updated desc limit ?")
+        .all(MAX_CANDIDATES) as Array<{ id: string }>;
       const refs: AgentSessionRef[] = rows.map((r) => ({ kind: "id", value: r.id }));
       return { refs, total: refs.length };
     } catch {

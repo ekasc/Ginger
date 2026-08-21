@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 import {
   DEFAULT_PROMPT_TAIL_LINES,
@@ -162,9 +162,9 @@ describe("verifyExpectedPrompt", () => {
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const FIXTURE_DIR = join(import.meta.dir, "..", "web", "src", "fixtures", "panes");
+const FIXTURE_DIR = join(import.meta.dirname, "..", "web", "src", "fixtures", "panes");
 const REGIONS = JSON.parse(
-  readFileSync(join(import.meta.dir, "..", "web", "src", "fixtures", "prompt-binding-regions.json"), "utf8"),
+  readFileSync(join(import.meta.dirname, "..", "web", "src", "fixtures", "prompt-binding-regions.json"), "utf8"),
 ) as { fixture: string; detector: string; region: string }[];
 
 describe("client/bridge binding contract", () => {

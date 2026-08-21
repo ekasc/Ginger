@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 import {
   NotificationCoordinator,
@@ -12,7 +12,7 @@ import type { AgentStatus, AgentView } from "./types.ts";
 
 // The coordinator decides whether/when a blocked/done transition becomes a push, and collapses the
 // herd into a single summary. We drive it with a fake clock (fire timers on demand) and a recording
-// sink, so every debounce / coalesce / retract path is exercised purely — no Bun.serve, no web-push.
+// sink, so every debounce / coalesce / retract path is exercised purely — no HTTP listener, no web-push.
 
 class FakeClock implements NotifyClock<number> {
   private readonly timers = new Map<number, () => void>();
@@ -267,21 +267,21 @@ describe("makeNotifySink", () => {
 
   test("render maps the summary onto a single herd-tagged push", () => {
     const push = new RecordingPush();
-    makeNotifySink(push, { isMuted: () => false }, "collie:herd").render(summary);
+    makeNotifySink(push, { isMuted: () => false }, "ginger:herd").render(summary);
     expect(push.sent).toEqual([
-      { title: "claude needs you", body: "demo · /home/you/demo", tag: "collie:herd", paneId: "p1", renotify: true },
+      { title: "claude needs you", body: "demo · /home/you/demo", tag: "ginger:herd", paneId: "p1", renotify: true },
     ]);
   });
 
   test("clear maps to a clear push on the herd tag", () => {
     const push = new RecordingPush();
-    makeNotifySink(push, { isMuted: () => false }, "collie:herd").clear();
-    expect(push.sent).toEqual([{ type: "clear", tag: "collie:herd" }]);
+    makeNotifySink(push, { isMuted: () => false }, "ginger:herd").clear();
+    expect(push.sent).toEqual([{ type: "clear", tag: "ginger:herd" }]);
   });
 
   test("an active snooze suppresses both render and clear", () => {
     const push = new RecordingPush();
-    const sink = makeNotifySink(push, { isMuted: () => true }, "collie:herd");
+    const sink = makeNotifySink(push, { isMuted: () => true }, "ginger:herd");
     sink.render(summary);
     sink.clear();
     expect(push.sent).toEqual([]);

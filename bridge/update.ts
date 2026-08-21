@@ -1,4 +1,4 @@
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Config } from "./config.ts";
@@ -7,7 +7,7 @@ import type { UpdateStatus } from "./types.ts";
 // Update-availability signal, surfaced on the (access-gated) /api/snapshot as `update`. Two
 // independent questions the running plugin can answer about itself:
 //
-//   • releaseAvailable — is a newer Collie RELEASE published upstream? We read the repo's git tags
+//   • releaseAvailable — is a newer Ginger RELEASE published upstream? We read the repo's git tags
 //     over anonymous HTTPS (the repo is public) and compare the newest `vX.Y.Z` to the running
 //     version. No `git` subprocess (the SSH origin has no agent under systemd --user, and a
 //     non-git install has no origin at all), no auth (the 60/hr anonymous limit is irrelevant at a
@@ -154,7 +154,7 @@ export function bridgeStampSync(bridgeDir: string, rootDir: string): string {
   return stampOf(entries);
 }
 
-/** The GitHub release page for a version, e.g. `…/releases/tag/v0.12.0`. Collie tags are `vX.Y.Z`
+/** The GitHub release page for a version, e.g. `…/releases/tag/v0.12.0`. Ginger tags are `vX.Y.Z`
  *  (the versioning convention), so the `v` prefix is reconstructed from the bare version. GitHub
  *  serves the tag page even when there's no formal release attached, so this is always a live link. */
 export function githubReleaseUrl(repo: string, version: string): string {
@@ -167,7 +167,7 @@ export function githubTagsFetcher(repo: string): () => Promise<string[]> {
   const url = `https://api.github.com/repos/${repo}/tags?per_page=100`;
   return async () => {
     const res = await fetch(url, {
-      headers: { accept: "application/vnd.github+json", "user-agent": "collie-update-check" },
+      headers: { accept: "application/vnd.github+json", "user-agent": "ginger-update-check" },
       signal: AbortSignal.timeout(TAGS_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`github tags: HTTP ${res.status}`);
@@ -193,7 +193,7 @@ export class UpdateStateStore {
 
   async load(): Promise<void> {
     try {
-      const raw = (await Bun.file(this.file).json()) as { lastNotified?: unknown };
+      const raw = (await JSON.parse(await readFile(this.file, "utf8"))) as { lastNotified?: unknown };
       this.lastVersion = typeof raw.lastNotified === "string" ? raw.lastNotified : null;
     } catch {
       /* none saved yet */

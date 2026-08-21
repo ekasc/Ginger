@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { gunzipSync } from "node:zlib";
+
+import { describe, expect, test } from "vitest";
 
 import { computeEtag, gzipJsonResponse, notModified } from "./http-cache.ts";
 
@@ -81,7 +83,7 @@ describe("gzipJsonResponse", () => {
 
     // Round-trip: decompress and verify the original JSON is intact.
     const buf = await res.arrayBuffer();
-    const decompressed = Bun.gunzipSync(new Uint8Array(buf));
+    const decompressed = gunzipSync(new Uint8Array(buf));
     const text = new TextDecoder().decode(decompressed);
     expect(JSON.parse(text)).toEqual(data);
   });
