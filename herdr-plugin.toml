@@ -1,8 +1,8 @@
-id = "herdr.collie"
-name = "Collie"
+id = "herdr.ginger"
+name = "Ginger"
 version = "0.32.0"
 min_herdr_version = "0.7.0"
-description = "Mobile web UI to monitor and reply to your agent herd, served over Tailscale"
+description = "Ginger — mobile web UI to monitor and reply to your agent herd, served over Tailscale (fork of AltanS/collie)"
 platforms = ["linux", "macos"]
 
 # This plugin is a thin launcher. The actual bridge runs as a systemd --user service so it

@@ -33,22 +33,22 @@ export function updateNotice(update: UpdateInfo | undefined): UpdateNotice | nul
     // No release page for "restart needed" — show the Herdr restart action to copy.
     return {
       line: "Bridge restart needed",
-      command: "herdr plugin action invoke restart --plugin herdr.collie",
+      command: "herdr plugin action invoke restart --plugin herdr.ginger",
     };
   }
   // Guard on `latest` too: without a version string there's nothing meaningful to name. The release
   // page (linked) carries the update commands, so the footer just links there.
   if (update.releaseAvailable && update.latest) {
-    return { line: `Collie ${update.latest} available`, href: update.latestUrl ?? undefined };
+    return { line: `Ginger ${update.latest} available`, href: update.latestUrl ?? undefined };
   }
   // A MAJOR is out. It ranks below a routine release because it is the one thing the plain update
   // action will NOT take (ADR 0020) — so this line names the consent command instead of leaving the
   // operator to tap update, see it succeed, and still see a banner.
   if (update.majorAvailable) {
     return {
-      line: `Collie ${update.majorAvailable} — a new major`,
+      line: `Ginger ${update.majorAvailable} — a new major`,
       href: update.majorUrl ?? undefined,
-      command: "herdr plugin action invoke update-major --plugin herdr.collie",
+      command: "herdr plugin action invoke update-major --plugin herdr.ginger",
     };
   }
   return null;

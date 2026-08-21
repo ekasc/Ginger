@@ -6,9 +6,9 @@
 set -euo pipefail
 
 PLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UNIT="collie"
+UNIT="ginger"
 UNIT_FILE="${HOME}/.config/systemd/user/${UNIT}.service"
-PLUGIN_ID="herdr.collie"
+PLUGIN_ID="herdr.ginger"
 # macOS: launchd's stand-in for the systemd unit. Label is the plugin id, so `launchctl print` names
 # the job as `herdr plugin list` names the plugin.
 AGENT_LABEL="$PLUGIN_ID"
@@ -28,13 +28,13 @@ resolve_config_dir() {
   fi
   local conventional="${HOME}/.config/herdr/plugins/config/${PLUGIN_ID}"
   if [ -f "${conventional}/.env" ]; then echo "$conventional"; return; fi
-  echo "${HOME}/.config/collie"
+  echo "${HOME}/.config/ginger"
 }
 CONFIG_DIR="$(resolve_config_dir)"
 
 # If a legacy ~/.config/collie/.env exists but isn't the resolved dir, it's being ignored — say so
 # rather than silently dropping config that used to apply via the old fallback.
-if [ "$CONFIG_DIR" != "${HOME}/.config/collie" ] && [ -f "${HOME}/.config/collie/.env" ]; then
+if [ "$CONFIG_DIR" != "${HOME}/.config/ginger" ] && [ -f "${HOME}/.config/ginger/.env" ]; then
   echo "note: ignoring legacy ${HOME}/.config/collie/.env — config now lives in ${CONFIG_DIR}/.env (move it there)." >&2
 fi
 
@@ -515,7 +515,7 @@ cmd_restart() { cmd_stop; cmd_start; }
 # Tear the service down completely (the inverse of `start`): stop + disable it, remove the service
 # definition, remove Collie's tailscale serve mapping, and drop the pidfile. Deliberately leaves your
 # config (${CONFIG_DIR}/.env) and the on-disk checkout in place — `uninstall` removes only what
-# `start` created. To remove the plugin registration too, run `herdr plugin uninstall herdr.collie`
+# `start` created. To remove the plugin registration too, run `herdr plugin uninstall herdr.ginger`
 # (or, for a linked clone, just delete the checkout).
 cmd_uninstall() {
   cmd_stop
@@ -552,7 +552,7 @@ is_managed_checkout() {
 # banner that announces the major has no terminal at all.
 
 # The command that consents to a major crossing — printed wherever one is refused.
-MAJOR_ACTION="herdr plugin action invoke update-major --plugin herdr.collie"
+MAJOR_ACTION="herdr plugin action invoke update-major --plugin herdr.ginger"
 
 # `--major` anywhere in the verb's argv. The flag IS the consent.
 wants_major() {

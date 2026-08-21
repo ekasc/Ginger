@@ -35,13 +35,13 @@ describe("updateNotice", () => {
   it("prefers the bridge restart over a release when both are pending", () => {
     expect(updateNotice(someUpdate({ bridgeStale: true, releaseAvailable: true }))).toEqual({
       line: "Bridge restart needed",
-      command: "herdr plugin action invoke restart --plugin herdr.collie",
+      command: "herdr plugin action invoke restart --plugin herdr.ginger",
     });
   });
 
   it("names the available release and links to it, with no command (the release page carries them)", () => {
     expect(updateNotice(someUpdate({ releaseAvailable: true, latest: "0.10.3" }))).toEqual({
-      line: "Collie 0.10.3 available",
+      line: "Ginger 0.10.3 available",
       href: RELEASE_URL,
     });
   });
@@ -51,16 +51,16 @@ describe("updateNotice", () => {
     // the `update-major` command rather than leaving the operator to tap update and stay behind.
     const major = "https://github.com/AltanS/collie/releases/tag/v1.0.0";
     expect(updateNotice(someUpdate({ majorAvailable: "1.0.0", majorUrl: major }))).toEqual({
-      line: "Collie 1.0.0 — a new major",
+      line: "Ginger 1.0.0 — a new major",
       href: major,
-      command: "herdr plugin action invoke update-major --plugin herdr.collie",
+      command: "herdr plugin action invoke update-major --plugin herdr.ginger",
     });
     // Both pending: take the one a routine update can actually deliver first.
     expect(
       updateNotice(
         someUpdate({ releaseAvailable: true, latest: "0.32.0", majorAvailable: "1.0.0", majorUrl: major }),
       ),
-    ).toEqual({ line: "Collie 0.32.0 available", href: RELEASE_URL });
+    ).toEqual({ line: "Ginger 0.32.0 available", href: RELEASE_URL });
   });
 
   it("stays silent when a release is flagged but no version is known", () => {
@@ -109,7 +109,7 @@ function renderBanner(update: UpdateInfo | undefined) {
 describe("UpdateBanner", () => {
   it("shows the release notice as a link to the release, with no command (the page carries it)", async () => {
     renderBanner(someUpdate({ releaseAvailable: true, latest: "0.10.3" }));
-    const link = await screen.findByRole("link", { name: "Collie 0.10.3 available" });
+    const link = await screen.findByRole("link", { name: "Ginger 0.10.3 available" });
     expect(link).toHaveAttribute("href", RELEASE_URL);
     expect(screen.queryByRole("button")).toBeNull(); // no copyable command for the release case
   });
@@ -119,7 +119,7 @@ describe("UpdateBanner", () => {
     expect(await screen.findByText("Bridge restart needed")).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull(); // restart isn't a release — no GitHub link
     expect(
-      screen.getByText("herdr plugin action invoke restart --plugin herdr.collie"),
+      screen.getByText("herdr plugin action invoke restart --plugin herdr.ginger"),
     ).toBeInTheDocument();
   });
 

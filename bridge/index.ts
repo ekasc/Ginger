@@ -76,9 +76,9 @@ const currentVersion = (
 const updateStore = new UpdateStateStore(cfg);
 await updateStore.load();
 
-// The repo the release check + release links point at. Defaults to Collie's own; overridable for a
-// fork (or a synthetic test target) via COLLIE_UPDATE_REPO.
-const updateRepo = process.env.COLLIE_UPDATE_REPO?.trim() || "AltanS/collie";
+// The repo the release check + release links point at. Defaults to Ginger's own (a fork of
+// AltanS/collie); overridable for another target via COLLIE_UPDATE_REPO.
+const updateRepo = process.env.COLLIE_UPDATE_REPO?.trim() || "ekasc/Ginger";
 const updateMonitor = new UpdateMonitor({
   repo: updateRepo,
   current: currentVersion,
@@ -95,7 +95,7 @@ const updateMonitor = new UpdateMonitor({
       tag: "collie:update",
       // No command in the body — the tap opens Settings (target below), and the update banner / linked
       // release page carry the location-independent Herdr actions. Keeps this off the cwd-dependent path.
-      title: "Collie update available",
+      title: "Ginger update available",
       body: `Version ${latest} is available`,
       target: "settings",
     }),

@@ -129,9 +129,9 @@ export default defineConfig({
       filename: "sw.ts", // source; compiled to dist/sw.js (the bridge sets Service-Worker-Allowed: /)
       includeAssets: ["favicon.svg", "favicon.ico", "favicon-96x96.png", "apple-touch-icon.png"],
       manifest: {
-        name: "Collie",
-        short_name: "Collie",
-        description: "Monitor and reply to your Herdr agent herd from your phone",
+        name: "Ginger",
+        short_name: "Ginger",
+        description: "Monitor and reply to your Herdr agent herd from your phone (Ginger, a collie fork)",
         id: "/",
         start_url: "/",
         scope: "/",

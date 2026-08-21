@@ -231,7 +231,7 @@ export function loadConfig(): Config {
   const stateDir =
     process.env.HERDR_PLUGIN_STATE_DIR ??
     process.env.COLLIE_STATE_DIR ??
-    join(homedir(), ".local", "state", "collie");
+    join(homedir(), ".local", "state", "ginger");
 
   const submitKeys = envList("COLLIE_SUBMIT_KEYS");
 
@@ -240,7 +240,7 @@ export function loadConfig(): Config {
   // launcher passes HERDR_PLUGIN_CONFIG_DIR into the unit (and the launchd plist) precisely so this
   // process never has to ask the CLI, and the two entry points must not disagree about which dir
   // that is. ~/.config/collie is the same last-resort default the shim ends on.
-  const configDir = process.env.HERDR_PLUGIN_CONFIG_DIR ?? join(homedir(), ".config", "collie");
+  const configDir = process.env.HERDR_PLUGIN_CONFIG_DIR ?? join(homedir(), ".config", "ginger");
 
   return {
     socketPath: process.env.HERDR_SOCKET_PATH ?? defaultSocketPath(),

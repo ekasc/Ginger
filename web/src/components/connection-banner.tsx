@@ -294,8 +294,8 @@ function resolveView(tone: Tone, online: boolean, probe: Probe, lastSeenAt?: num
     probe === "reachable"
       ? { copy: "Herdr is down on the host", Icon: TriangleAlert }
       : probe === "unreachable" && !online
-        ? { copy: "Offline — can't reach Collie", Icon: WifiOff }
-        : { copy: "Can't reach Collie", Icon: TriangleAlert };
+        ? { copy: "Offline — can't reach Ginger", Icon: WifiOff }
+        : { copy: "Can't reach Ginger", Icon: TriangleAlert };
   const copy =
     lastSeenAt === undefined ? cause.copy : `${cause.copy} — last seen ${clockTime(lastSeenAt)}`;
   return { copy, Icon: cause.Icon, row: TINT.blocked.row, icon: TINT.blocked.icon } as const;

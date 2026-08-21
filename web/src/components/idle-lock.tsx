@@ -31,7 +31,7 @@ export function IdleLock({ onUnlock, catchingUp = false }: IdleLockProps) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Collie paused"
+      aria-label="Ginger paused"
       className="fixed inset-0 z-50 flex items-center justify-center bg-background/40 px-6 backdrop-blur-[3px]"
     >
       {/* The panel carries its own, heavier blur so the copy stays readable over arbitrary pane text,
@@ -50,7 +50,7 @@ export function IdleLock({ onUnlock, catchingUp = false }: IdleLockProps) {
               <img src="/favicon.svg" alt="" className="size-16" />
             )}
           </span>
-          <span className="text-lg font-semibold tracking-tight">Collie</span>
+          <span className="text-lg font-semibold tracking-tight">Ginger</span>
         </div>
         {catchingUp ? (
           <div className="space-y-1">
