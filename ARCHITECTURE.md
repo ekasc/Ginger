@@ -133,7 +133,7 @@ app. Closing this needs the server-side blocking-message capture described above
   one-file fix, not a shatter.
 - **One protocol, two dialers.** Herdr's control socket is AF_UNIX on Linux/macOS and a *named pipe*
   on Windows (named after the full socket path). `bridge/dial.ts` is the only place that knows the
-  difference: `Bun.connect({unix})` on POSIX, `node:net` on Windows. The wire protocol is identical —
+  difference: node:net dials AF_UNIX on POSIX and a named pipe on Windows. The wire protocol is identical —
   the `interprocess` crate Herdr uses inserts no framing or metadata, so the same newline-delimited
   JSON-RPC speaks to both, streaming `events.subscribe` included. `GINGER_HERDR_DIAL=net` forces the
   Windows dialer anywhere, which is how that branch stays tested off Windows.

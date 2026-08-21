@@ -21,7 +21,7 @@ public access, Ginger isn't built for it. Read the
 
 **Features**
 
-- **React Router + Vite** — TypeScript, Tailwind, shadcn, and a Bun bridge
+- **React Router + Vite** — TypeScript, Tailwind, shadcn, and a Node bridge (Hono)
 - **A dashboard ranked by who needs you**, not by what changed last
 - **Push notifications** the moment an agent is waiting on you
 - **Quick actions and slash commands** per agent — tap, don't type
@@ -116,7 +116,7 @@ On the **host** (the tailnet node your agents run on). Need Herdr 0.7.0+ — che
 
 | Tool | Why |
 | --- | --- |
-| [**Bun**](https://bun.sh) | Runs the bridge and builds the web UI — the only hard dependency. |
+| [**Node.js**](https://nodejs.org) ≥ 20 + [pnpm](https://pnpm.io) | Runs the bridge and builds the web UI — the only hard dependencies. |
 | [**Herdr**](https://herdr.dev) ≥ 0.7.0 | The herd Ginger mirrors; its CLI registers the plugin. |
 | [**Tailscale**](https://tailscale.com) | Front door for the default variant (`tailscale serve`); optional if you run [Variant C](./DEPLOYMENT.md#variant-c--reverse-proxy-as-the-only-front-door-no-tailscale) behind your own reverse proxy. Without any front door, the bridge is `127.0.0.1`-only. |
 | **git** | Clone, and the `update` command. |
@@ -125,7 +125,7 @@ Soft dependencies: **Node.js** (the control script uses it to extract your Magic
 `tailscale status --json`; without it the banner falls back to the loopback URL) and a **service
 supervisor** — `systemd --user` on Linux, **launchd** on macOS (both ship with the OS); a host with
 neither falls back to an unsupervised `nohup` process. You never install JS
-deps by hand — the build runs `bun install` for you; the backend imports only Bun + `node:*`.
+deps by hand — the build runs `pnpm install` for you; the backend is plain Node + TypeScript.
 [`web-push`](https://www.npmjs.com/package/web-push) is optional and lazy (see [Web
 Push](#web-push-optional)).
 
@@ -172,7 +172,7 @@ Herdr's JSON envelope instead** — the same text is the action's *captured stdo
 ```console
 $ scripts/ginger-ctl.sh start
 building web UI (first run)…                    # linked clone only; a GitHub install already built
-…bun install · typecheck · vite build output…
+…pnpm install · typecheck · vite build output…
 bridge started (systemd --user: ginger)
 tailscale serve (https) → tailnet :443 -> 127.0.0.1:8787
 
@@ -518,12 +518,12 @@ isn't in the path at all, [`DEPLOYMENT.md`](./DEPLOYMENT.md) has the rest:
 
 The **bridge** runs on Windows against Herdr's Windows beta; the **launcher** does not. Herdr there
 exposes its control socket as a *named pipe* named after the full socket path, not an AF_UNIX
-socket, so Ginger dials it through `node:net` instead of `Bun.connect` — one shim,
+socket, so Ginger dials it through `node:net` on every platform — one shim,
 [`bridge/dial.ts`](./bridge/dial.ts), which explains the mapping at the top of the file.
 
 What that means in practice:
 
-- **Run the bridge directly** — `bun run bridge/index.ts`. There's no systemd unit, and the Herdr
+- **Run the bridge directly** — `pnpm start` (`tsx bridge/index.ts`). There's no systemd unit, and the Herdr
   action buttons shell out to `bash`, so they only work if Git Bash is on `PATH`. The manifest
   therefore still declares `linux`/`macos` only, rather than advertising buttons that may not fire.
 - **`tailscale serve` isn't wired up here.** Use the
@@ -704,7 +704,7 @@ stick to it.** (Over plain HTTP the SW can't register — always fresh, but no P
 
 ## Architecture
 
-A small Bun process sits between your phone and Herdr — the browser never touches the socket.
+A small Node process sits between your phone and Herdr — the browser never touches the socket.
 
 ```
   phone (PWA)
@@ -713,7 +713,7 @@ A small Bun process sits between your phone and Herdr — the browser never touc
   tailscale serve        terminates TLS, injects the identity header
      │  127.0.0.1:PORT    (the bridge binds loopback only)
      ▼
-  Ginger bridge (Bun)    serves the UI + a small JSON API; polls Herdr
+  Ginger bridge (Node)   serves the UI + a small JSON API; polls Herdr
      │  one-shot JSON-RPC over a Unix socket
      ▼
   Herdr server           owns the panes, agents and terminal state

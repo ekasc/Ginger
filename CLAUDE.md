@@ -2,7 +2,7 @@
 
 **Ginger** — a phone web UI for your Herdr agent herd, served over
 Tailscale. Ginger is a fork of [`AltanS/collie`](https://github.com/AltanS/collie) (upstream issues,
-PRs and release history referenced throughout these docs point at that repo). A mobile-first PWA (Vite + React + TS + Tailwind v4 + shadcn) plus a Bun/TS bridge that
+PRs and release history referenced throughout these docs point at that repo). A mobile-first PWA (Vite + React + TS + Tailwind v4 + shadcn) plus a Node/TS bridge (Hono, run via tsx) that
 talks to Herdr's Unix socket, letting you monitor and reply to agents from a phone. The Herdr
 plugin id is `herdr.ginger` (manifest: `herdr-plugin.toml`). Orientation:
 [`README.md`](./README.md) · [`ARCHITECTURE.md`](./ARCHITECTURE.md) · verified API
@@ -89,22 +89,22 @@ the unit name; the Herdr action runs from anywhere.
   stops `update` re-linking a managed checkout — a re-link re-registers the plugin as local and Herdr
   then refuses `herdr plugin install`, the operator's only other way to refresh
   ([ADR 0006](./.adr/0006-update-advances-the-checkout-herdr-installed.md)).
-- **Frontend changes** (`web/`): rebuild with `bun run build` (root) or `cd web && bun run build`.
+- **Frontend changes** (`web/`): rebuild with `pnpm run build` (root) or `cd web && pnpm run build`.
   The bridge serves `web/dist` **from disk at request time**, so on the deployment host
   a rebuild is **immediately live — no restart**.
-- **Backend changes** (`bridge/*.ts`): Bun does **not** hot-reload the service — you must
+- **Backend changes** (`bridge/*.ts`): the service does **not** hot-reload — you must
   `systemctl --user restart ginger`. Forgetting this is the #1 "my change didn't take" trap.
-- `bun run build` (root) and `ginger-ctl.sh build` **typecheck both sides first** (root tsc + web
+- `pnpm run build` (root) and `ginger-ctl.sh build` **typecheck both sides first** (root tsc + web
   tsc), then build web to `dist-staging` and swap it in atomically — a failed build never empties a
-  live `web/dist`. Bare `cd web && bun run build` still skips typechecking; don't ship from it.
-- **Tests:** frontend `cd web && bun run test` (Vitest + jsdom + Testing Library + MSW; no headless
-  browser); backend `bun run test` at the root — Bun's own runner over every pure-logic module in
+  live `web/dist`. Bare `cd web && pnpm exec vite build` still skips typechecking; don't ship from it.
+- **Tests:** frontend `cd web && pnpm run test` (Vitest + jsdom + Testing Library + MSW; no headless
+  browser); backend `pnpm test` at the root — Vitest over every pure-logic module in
   `bridge/` (access checks, state engine, config, journal adapters, notifications, uploads, …) plus
   `scripts/ginger-ctl.test.sh`, which exercises the ctl lifecycle in a sandboxed HOME.
   A **pre-push hook** (`scripts/git-hooks/pre-push`) runs **both** before
-  every push — override once with `SKIP_TESTS=1 git push`. The bits that genuinely need `Bun.serve` /
-  `Bun.connect` (HTTP handlers, the socket client) stay unit-untested — Vitest-on-Node can't run them,
-  so keep new backend logic pure/injectable enough for `bun test`, or exercise it through `web/`.
+  every push — override once with `SKIP_TESTS=1 git push`. The bits that genuinely need the live
+  listener / socket (HTTP handlers, the socket client) stay unit-untested by convention,
+  so keep new backend logic pure/injectable enough for Vitest, or exercise it through `web/`.
 - Service: `systemd --user` unit `ginger` on the deployment host; logs `journalctl --user -u ginger -f`.
 - **Dependencies must be 7 days old to install** (`bunfig.toml` + `web/bunfig.toml`, mirrored in
   `.npmrc` for npm users) — a compromised release is usually pulled within hours. A brand-new
@@ -205,7 +205,7 @@ registered in `registry.ts`). It is the **only** thing in the bridge that touche
 the containment rule in [`files.ts`](./bridge/journal/files.ts) is absolute: **every** path an
 adapter is about to read goes through `containedRealpath` — after symlink resolution, on the real
 paths, including paths derived from one already checked. The client never supplies a path. Run
-`bun scripts/journal-probe.ts` against real logs after touching an adapter; unit tests pin the
+`pnpm exec tsx scripts/journal-probe.ts` against real logs after touching an adapter; unit tests pin the
 grammar, the probe catches on-disk format drift.
 
 ## Security posture (don't regress)

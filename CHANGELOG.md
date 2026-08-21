@@ -12,6 +12,23 @@ Entries up to and including [0.32.0] are inherited from upstream
 [`AltanS/collie`](https://github.com/AltanS/collie), from which Ginger forked; they are kept here
 for continuity and credit to the original authors.
 
+## [Unreleased]
+
+### Changed
+
+- **The bridge runs on Node.js, not Bun.** Bun.serve became a Hono app served through
+  @hono/node-server, the Herdr socket client dials through node:net on every platform (the
+  short-write bookkeeping that existed for Bun's socket is gone with it), bun:sqlite became
+  better-sqlite3, Bun.TOML became smol-toml, and every Bun.file/Bun.write call site moved to
+  node:fs/promises. The request-body cap is enforced in-process (capBody) instead of by the
+  runtime. Toolchain: pnpm workspaces, Vitest replaces bun test, tsx runs the entrypoint.
+  Node >= 20 + pnpm are now the only hard dependencies.
+
+### Fixed
+
+- CLI scripts (push-keys, qr, push-test) no longer silently no-op under non-Bun runtimes:
+  entrypoint detection used import.meta.main, which only Bun defines.
+
 ## [0.32.0] - 2026-08-19
 
 ### Added
