@@ -1,10 +1,10 @@
 {
-  "name": "collie-web",
+  "name": "ginger-web",
   "version": "0.32.0",
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Collie — mobile PWA frontend (Vite + React + shadcn)",
+  "description": "Ginger — mobile PWA frontend (Vite + React + shadcn), fork of collie",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

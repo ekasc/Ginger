@@ -1,9 +1,9 @@
 {
-  "name": "collie",
+  "name": "ginger",
   "version": "0.32.0",
   "private": true,
   "license": "MIT",
-  "description": "Collie — a mobile web UI to monitor and reply to your Herdr agent herd over Tailscale",
+  "description": "Ginger — a mobile web UI to monitor and reply to your Herdr agent herd over Tailscale (fork of AltanS/collie)",
   "type": "module",
   "scripts": {
     "start": "bun run bridge/index.ts",
